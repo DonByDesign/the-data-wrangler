@@ -4,7 +4,7 @@ import json
 
 url = "https://the-data-wrangler.onrender.com/api/v1/ingest"
 headers = {
-    "X-Wrangler-Token": "WranglerSecureToken2026_NC",
+    "X-Wrangler-Token": "",
     "Content-Type": "text/csv"
 }
 # Fresh ID (104) to avoid duplicate key errors
