@@ -1,9 +1,9 @@
 """Fake Supabase/PostgREST (generic tables) + fake Brevo on :9001, fake OpenAI-compatible LLM on :9002."""
-import json, uuid, threading, datetime, sys
+import json, uuid, threading, datetime, sys, os
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs, unquote
 T = {"sasams_schools": [], "sasams_students": [], "sasams_student_history": [], "sasams_interventions": [], "sasams_term_reports": []}
-UNIQUE = {"sasams_student_history": ("school_id", "id_number", "subject", "year", "term"), "sasams_term_reports": ("school_id", "year", "term")}
+UNIQUE = {"sasams_students": ("school_id", "id_number", "subject"), "sasams_student_history": ("school_id", "id_number", "subject", "year", "term"), "sasams_term_reports": ("school_id", "year", "term")}
 SEQ = {"n": 0}
 SENT, LLM_CALLS = [], []
 GEM = {"mode": "ok", "calls": []}
@@ -111,6 +111,10 @@ class H(BaseHTTPRequestHandler):
         for r in rows: T[t].remove(r)
         self._send(200, rows)
 class S(ThreadingHTTPServer): daemon_threads = True
-for port in (9001, 9002):
+# Ports are configurable so the suite can run even when the defaults are already taken.
+PG_PORT = int(os.environ.get("PG_PORT", "9001"))
+GEM_PORT = int(os.environ.get("GEM_PORT", "9002"))
+print(f"fake_pg listening on {PG_PORT} (database) and {GEM_PORT} (email + models)", flush=True)
+for port in (PG_PORT, GEM_PORT):
     threading.Thread(target=S(("127.0.0.1", port), H).serve_forever, daemon=True).start()
 threading.Event().wait()

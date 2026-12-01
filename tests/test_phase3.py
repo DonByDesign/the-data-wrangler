@@ -1,7 +1,10 @@
 import tempfile, json, subprocess, time, urllib.request, urllib.error, os, sys, signal
 SP = os.path.dirname(os.path.abspath(__file__))
 MAIN_PY = os.environ.get("MAIN_PY", os.path.join(SP, "..", "app", "main.py"))
-API = "http://127.0.0.1:8123/api/v1"
+API_PORT = int(os.environ.get("API_PORT", "8123"))
+PG_PORT = int(os.environ.get("PG_PORT", "9001"))
+GEM_PORT = int(os.environ.get("GEM_PORT", "9002"))
+API = f"http://127.0.0.1:{API_PORT}/api/v1"
 def sa_id(yy, mm, dd, seq):
     base = f"{yy:02d}{mm:02d}{dd:02d}{seq:04d}08"
     odd = sum(int(d) for d in base[0::2]); ev = 0
@@ -16,7 +19,7 @@ def call(method, path, token=None, body=None, raw=None, ctype="application/json"
     try:
         with urllib.request.urlopen(r, timeout=30) as resp: return resp.status, json.loads(resp.read())
     except urllib.error.HTTPError as e: return e.code, json.loads(e.read() or b"{}")
-def fake(path): return json.loads(urllib.request.urlopen("http://127.0.0.1:9001" + path).read())
+def fake(path): return json.loads(urllib.request.urlopen(f"http://127.0.0.1:{PG_PORT}" + path).read())
 fails = []
 def check(name, cond, extra=""):
     print(("PASS " if cond else "FAIL ") + name + (f"  {extra}" if not cond and extra else ""))
@@ -40,9 +43,9 @@ def mp(content):
     b = "XBOUND"
     return (f'--{b}\r\nContent-Disposition: form-data; name="file"; filename="x.csv"\r\nContent-Type: text/csv\r\n\r\n'.encode() + content + f"\r\n--{b}--\r\n".encode(), f"multipart/form-data; boundary={b}")
 
-env = dict(os.environ, SUPABASE_URL="http://127.0.0.1:9001", SUPABASE_KEY="k", PORT="8123",
-           BREVO_API_KEY="test-key", MAIL_FROM="a@b.co", BREVO_API_URL="http://127.0.0.1:9001/brevo/v3/smtp/email",
-           LLM_URL=os.environ.get("TEST_LLM_URL", "http://127.0.0.1:9002"), LLM_API_KEY="sekret", LLM_PER_SCHOOL_PER_HOUR="2")
+env = dict(os.environ, SUPABASE_URL=f"http://127.0.0.1:{PG_PORT}", SUPABASE_KEY="k", PORT=str(API_PORT),
+           BREVO_API_KEY="test-key", MAIL_FROM="a@b.co", BREVO_API_URL=f"http://127.0.0.1:{PG_PORT}/brevo/v3/smtp/email",
+           LLM_URL=os.environ.get("TEST_LLM_URL", f"http://127.0.0.1:{GEM_PORT}"), LLM_API_KEY="sekret", LLM_PER_SCHOOL_PER_HOUR="2")
 fk = subprocess.Popen([sys.executable, os.path.join(SP, "fake_pg.py")])
 time.sleep(0.8)
 api = subprocess.Popen([sys.executable, MAIN_PY], env=env, stdout=open(os.path.join(tempfile.gettempdir(), "api3.log"), "w"), stderr=subprocess.STDOUT)
@@ -60,7 +63,9 @@ try:
     s, r = call("POST", "/ingest?year=2026&term=2", TA, raw=body, ctype=ct)
     check("ingest T2", s == 200 and r["history_saved"] == 8, str(r))
     s, r = call("POST", "/ingest?year=2026&term=2", TA, raw=body, ctype=ct)
-    check("re-upload same term overwrites, no duplicates", len(fake("/_nothing") if False else []) == 0 and s == 200)
+    sid = call("POST", "/login", TA)[1]["school_id"]
+    dups = fake(f"/rest/v1/sasams_students?school_id=eq.{sid}&select=id_number,subject")
+    check("re-upload overwrites, no duplicate learners (4 learners x 2 subjects)", s == 200 and len(dups) == 8, str(len(dups)))
     bb, ct = mp(csv([[B1, "Zed", "Other", 8, "Mathematics", 20, 0.5]]))
     s, r = call("POST", "/ingest?year=2026&term=2", TB, raw=bb, ctype=ct)
     check("ingest B", s == 200 and r["history_saved"] == 1)

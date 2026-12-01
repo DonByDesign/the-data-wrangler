@@ -2,7 +2,10 @@
 import tempfile, json, subprocess, time, urllib.request, urllib.error, os, sys, signal
 SP = os.path.dirname(os.path.abspath(__file__))
 MAIN_PY = os.environ.get("MAIN_PY", os.path.join(SP, "..", "app", "main.py"))
-API = "http://127.0.0.1:8123/api/v1"
+API_PORT = int(os.environ.get("API_PORT", "8123"))
+PG_PORT = int(os.environ.get("PG_PORT", "9001"))
+GEM_PORT = int(os.environ.get("GEM_PORT", "9002"))
+API = f"http://127.0.0.1:{API_PORT}/api/v1"
 def sa_id(yy, mm, dd, seq):
     base = f"{yy:02d}{mm:02d}{dd:02d}{seq:04d}08"
     odd = sum(int(d) for d in base[0::2]); ev = 0
@@ -17,7 +20,7 @@ def call(method, path, token=None, body=None, raw=None, ctype="application/json"
     try:
         with urllib.request.urlopen(r, timeout=40) as resp: return resp.status, json.loads(resp.read() or b"{}"), resp.headers
     except urllib.error.HTTPError as e: return e.code, json.loads(e.read() or b"{}"), e.headers
-def fake(path): return json.loads(urllib.request.urlopen("http://127.0.0.1:9001" + path).read())
+def fake(path): return json.loads(urllib.request.urlopen(f"http://127.0.0.1:{PG_PORT}" + path).read())
 def mp(content):
     b = "XBOUND"
     return (f'--{b}\r\nContent-Disposition: form-data; name="file"; filename="x.csv"\r\nContent-Type: text/csv\r\n\r\n'.encode() + content + f"\r\n--{b}--\r\n".encode(), f"multipart/form-data; boundary={b}")
@@ -26,8 +29,8 @@ def check(name, cond, extra=""):
     print(("PASS " if cond else "FAIL ") + name + (f"  {extra}" if not cond and extra else ""))
     if not cond: fails.append(name)
 
-BASE_ENV = dict(os.environ, SUPABASE_URL="http://127.0.0.1:9001", SUPABASE_KEY="k", PORT="8123", LOG_LEVEL="WARNING",
-                GEMINI_API_BASE="http://127.0.0.1:9002/v1beta", GEMINI_API_KEY="gem-key",
+BASE_ENV = dict(os.environ, SUPABASE_URL=f"http://127.0.0.1:{PG_PORT}", SUPABASE_KEY="k", PORT=str(API_PORT), LOG_LEVEL="WARNING",
+                GEMINI_API_BASE=f"http://127.0.0.1:{GEM_PORT}/v1beta", GEMINI_API_KEY="gem-key",
                 GEMINI_PER_SCHOOL_PER_HOUR="3", REGISTER_PER_IP_PER_HOUR="50", LLM_URL="")
 api = None
 def start_api(**env):
@@ -39,8 +42,8 @@ def stop_api():
     global api
     if api:
         api.send_signal(signal.SIGTERM); api.wait(5); api = None
-def gem_mode(m): urllib.request.urlopen("http://127.0.0.1:9002/_gemini_mode?m=" + m).read()
-def gem_calls(): return json.loads(urllib.request.urlopen("http://127.0.0.1:9002/_gemini").read())
+def gem_mode(m): urllib.request.urlopen(f"http://127.0.0.1:{GEM_PORT}/_gemini_mode?m=" + m).read()
+def gem_calls(): return json.loads(urllib.request.urlopen(f"http://127.0.0.1:{GEM_PORT}/_gemini").read())
 
 I = [sa_id(10, 3, 4, n) for n in range(1, 8)]
 def csvf(good, bad=0, mark=60):

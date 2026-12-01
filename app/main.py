@@ -62,11 +62,16 @@ GEMINI_PER_SCHOOL_PER_HOUR = int(os.getenv("GEMINI_PER_SCHOOL_PER_HOUR", "20"))
 GEMINI_GLOBAL_PER_HOUR = int(os.getenv("GEMINI_GLOBAL_PER_HOUR", "300"))   # protects your key/bill: anyone can register a school
 REGISTER_PER_IP_PER_HOUR = int(os.getenv("REGISTER_PER_IP_PER_HOUR", "10"))
 REGISTER_GLOBAL_PER_HOUR = int(os.getenv("REGISTER_GLOBAL_PER_HOUR", "60"))
+# Login is throttled per IP too, so a stolen or guessed token cannot be brute-forced.
+LOGIN_PER_IP_PER_HOUR = int(os.getenv("LOGIN_PER_IP_PER_HOUR", "60"))
+LOGIN_GLOBAL_PER_HOUR = int(os.getenv("LOGIN_GLOBAL_PER_HOUR", "1200"))
 # Comma-separated list of allowed website origins. "*" (default) keeps today's behaviour; set it to
 # your static site's address (https://data-wrangler-preflight.onrender.com) to lock the API to it.
 ALLOWED_ORIGINS = os.getenv("ALLOWED_ORIGINS", "*").strip()
 
-MAX_UPLOAD_SIZE = 5 * 1024 * 1024
+# Keep this equal to the upload limit shown in the frontend (frontend/index.html: MAX_UPLOAD_MB).
+MAX_UPLOAD_MB = int(os.getenv("MAX_UPLOAD_MB", "5"))
+MAX_UPLOAD_SIZE = MAX_UPLOAD_MB * 1024 * 1024
 
 VALID_SUBJECTS = [
     "Mathematics", "Mathematical Literacy", "Technical Mathematics",
@@ -1077,7 +1082,7 @@ class DataWranglerServer(BaseHTTPRequestHandler):
             return self._json(400, {"detail": "Registration failed: invalid request."})
         except Exception as e:
             log(f"DEBUG: Registration failed: {str(e)}")
-            return self._json(400, {"detail": f"Registration failed: {str(e)}"})
+            return self._json(400, {"detail": "Registration failed. Please try again."})
 
         emailed = False
         if email and EMAIL_ENABLED:
@@ -1088,6 +1093,9 @@ class DataWranglerServer(BaseHTTPRequestHandler):
 
     # -- LOGIN: checks the token and tells the app which school it belongs to
     def _login(self):
+        ip = (self.headers.get("X-Forwarded-For", "").split(",")[0].strip() or self.client_address[0])
+        if not (rate_ok(f"login:{ip}", LOGIN_PER_IP_PER_HOUR) and rate_ok("login:global", LOGIN_GLOBAL_PER_HOUR)):
+            return self._json(429, {"detail": "Too many attempts. Please try again later."})
         token = self.headers.get("X-Wrangler-Token", "").strip()
         if not token:
             return self._json(403, {"detail": "No token provided"})
@@ -1431,7 +1439,7 @@ class DataWranglerServer(BaseHTTPRequestHandler):
             school = find_school_by_token(token)
         except Exception as e:
             log(f"DEBUG: Auth DB Error: {str(e)}")
-            return self._json(500, {"detail": f"Auth DB Error: {str(e)}"})
+            return self._json(500, {"detail": "Could not reach the database."})
         if not school:
             return self._json(403, {"detail": "Invalid School Token"})
         school_id = school["id"]
@@ -1443,7 +1451,7 @@ class DataWranglerServer(BaseHTTPRequestHandler):
         if content_length <= 0:
             return self._json(400, {"detail": "The upload is empty."})
         if content_length > MAX_UPLOAD_SIZE:
-            return self._json(413, {"detail": "File exceeds 5MB limit."})
+            return self._json(413, {"detail": f"File exceeds the {MAX_UPLOAD_MB}MB limit."})
 
         raw_body = self.rfile.read(content_length)
         try:
@@ -1471,10 +1479,16 @@ class DataWranglerServer(BaseHTTPRequestHandler):
             return self._guard(self._diagnose, school_id, valid_records, errors, qs)
 
         if not is_dry_run and valid_records and SUPABASE_KEY:
-            target_url = f"{SUPABASE_URL}/rest/v1/sasams_students"
+            # One row per (school, learner, subject) so re-uploading a file upserts
+            # instead of piling up duplicates (needs the unique key in SQL/schema.sql).
+            dedup = {}
+            for r in valid_records:
+                dedup[(r["id_number"], r["subject"])] = r
+            rows = list(dedup.values())
+            target_url = f"{SUPABASE_URL}/rest/v1/sasams_students?on_conflict=school_id,id_number,subject"
             req = urllib.request.Request(
                 target_url,
-                data=json.dumps(valid_records).encode('utf-8'),
+                data=json.dumps(rows).encode('utf-8'),
                 headers={
                     "apikey": SUPABASE_KEY,
                     "Authorization": f"Bearer {SUPABASE_KEY}",
@@ -1488,9 +1502,12 @@ class DataWranglerServer(BaseHTTPRequestHandler):
                     response.read()
             except urllib.error.HTTPError as e:
                 error_body = e.read().decode('utf-8')
-                return self._json(500, {"detail": f"Supabase Error: {error_body}"})
+                log(f"DEBUG: Student upsert failed: HTTP {e.code} {error_body[:300]}")
+                return self._json(500, {"detail": "Could not save the records. Please try again."})
             except Exception as e:
-                return self._json(500, {"detail": str(e)})
+                log(f"DEBUG: Student upsert failed: {str(e)}")
+                return self._json(500, {"detail": "Could not save the records. Please try again."})
+            cache_drop(school_id)   # the names/summary caches now hold stale learner data
 
         # Phase 3: keep a per-term snapshot for trends. A failure here must never
         # undo or hide a successful ingest (e.g. the Phase 3 SQL not run yet).
