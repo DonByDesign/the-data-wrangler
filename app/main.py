@@ -534,6 +534,170 @@ def intervention_impact(history, interventions):
         "baseline_to": period_label(*latest),
     }
 
+# ---------------------------------------------------------------------------
+# Learner status engine: speaks about each learner, across terms, and says what to do.
+# ---------------------------------------------------------------------------
+ATT_LOW = 0.80        # "missing school": below 80% attendance in a term
+ATT_SEVERE = 0.70
+STATUS_ORDER = ["critical", "chronic_failing", "chronic_absent", "new_concern", "declining", "watch", "on_track", "improving"]
+STATUS_LABELS = {
+    "critical": "Failing and absent", "chronic_failing": "Chronically failing",
+    "chronic_absent": "Chronically absent", "new_concern": "New concern",
+    "declining": "Declining", "watch": "Watch", "on_track": "On track", "improving": "Improving"}
+
+def _period_stats(rows):
+    marks = [num(r.get("sba_mark")) for r in rows]
+    avg, att = _avg(marks), _avg([num(r.get("attendance_rate")) for r in rows])
+    below50 = sorted({r["subject"] for r in rows if num(r.get("sba_mark")) is not None and num(r["sba_mark"]) < PASS_MARK})
+    n_sub = len({r["subject"] for r in rows if num(r.get("sba_mark")) is not None})
+    return {"avg": avg, "att": att, "below50": below50, "subjects": n_sub,
+            "failing": (avg is not None and avg < PASS_MARK) or len(below50) >= 3,
+            "absent": att is not None and att < ATT_LOW}
+
+def _promotion_flag(rows, grade):
+    """Grades 10-12 promotion: 40% in three subjects (one a Home Language) and 30% in three others.
+    The export has no Home Language flag, so this only checks the numbers it can."""
+    if grade is None or int(grade) < 10:
+        return None
+    m = {}
+    for r in rows:
+        v = num(r.get("sba_mark"))
+        if v is not None:
+            m[r["subject"]] = v
+    if len(m) < 6:
+        return None
+    ge40 = sum(1 for v in m.values() if v >= 40)
+    ge30 = sum(1 for v in m.values() if v >= 30)
+    if ge40 < 3 or ge30 < 6:
+        return (f"Only {ge40} subject(s) at 40% or more and {ge30} at 30% or more. "
+                "Promotion needs 40% in three subjects (one a Home Language) and 30% in three others.")
+    return None
+
+def learner_status(lid, by_period, current):
+    """by_period: {(year, term): [rows]} for one learner, only periods up to `current`."""
+    periods = sorted(by_period)
+    trail = []
+    for p in periods:
+        st = _period_stats(by_period[p])
+        trail.append({"label": period_label(*p), "avg_sba": None if st["avg"] is None else round(st["avg"], 1),
+                      "attendance_pct": None if st["att"] is None else round(st["att"] * 100, 1),
+                      "failing": st["failing"], "absent": st["absent"], "below50": st["below50"]})
+    stats = [_period_stats(by_period[p]) for p in periods]
+    cur = stats[-1]
+    window = stats[-3:]
+    n = len(window)
+    fail_n = sum(1 for s in window if s["failing"])
+    abs_n = sum(1 for s in window if s["absent"])
+    prev = stats[-2] if len(stats) >= 2 else None
+    chronic_fail = n >= 2 and cur["failing"] and fail_n >= 2
+    chronic_abs = n >= 2 and cur["absent"] and abs_n >= 2
+    severe_att = cur["att"] is not None and cur["att"] < ATT_SEVERE
+    very_low = cur["avg"] is not None and cur["avg"] < 40
+    evidence, flags = [], []
+    if cur["avg"] is not None:
+        subj = ", ".join(cur["below50"][:4])
+        evidence.append(f"Average {cur['avg']:.0f}% this term" + (f"; below 50% in {len(cur['below50'])} of {cur['subjects']} subjects ({subj})." if cur["below50"] else "."))
+    if cur["att"] is not None:
+        evidence.append(f"Attendance {cur['att'] * 100:.0f}% this term.")
+    if n >= 2:
+        if fail_n >= 2:
+            evidence.append(f"Failing in {fail_n} of the last {n} terms.")
+        if abs_n >= 2:
+            evidence.append(f"Attendance under 80% in {abs_n} of the last {n} terms.")
+    delta_m = delta_a = None
+    if prev:
+        if cur["avg"] is not None and prev["avg"] is not None:
+            delta_m = cur["avg"] - prev["avg"]
+        if cur["att"] is not None and prev["att"] is not None:
+            delta_a = cur["att"] - prev["att"]
+    promo = _promotion_flag(by_period[periods[-1]], max((int(r["grade"]) for r in by_period[periods[-1]] if r.get("grade") is not None), default=None))
+    if promo:
+        evidence.append(promo); flags.append("promotion")
+
+    if chronic_fail and (chronic_abs or cur["absent"]):
+        status = "critical"
+    elif chronic_abs and (cur["failing"]):
+        status = "critical"
+    elif chronic_fail:
+        status = "chronic_failing"
+    elif chronic_abs:
+        status = "chronic_absent"
+    elif cur["failing"] or cur["absent"]:
+        status = "new_concern"
+        if cur["failing"] and cur["absent"]:
+            evidence.append("Both marks and attendance are a concern, and there is only one term on record." if n < 2 else "Both marks and attendance are a concern this term.")
+    elif (delta_m is not None and delta_m <= -8) or (delta_a is not None and delta_a <= -0.10):
+        status = "declining"
+        if delta_m is not None and delta_m <= -8:
+            evidence.append(f"Average mark fell {abs(delta_m):.0f} points since last term.")
+        if delta_a is not None and delta_a <= -0.10:
+            evidence.append(f"Attendance fell {abs(delta_a) * 100:.0f} points since last term.")
+    elif (cur["avg"] is not None and cur["avg"] < 55) or (cur["att"] is not None and cur["att"] < 0.90) or promo:
+        status = "watch"
+    elif prev and (prev["failing"] or prev["absent"]):
+        status = "improving"
+        evidence.append("Was a concern last term and is no longer.")
+    else:
+        status = "on_track"
+    if cur["failing"]: flags.append("failing")
+    if cur["absent"]: flags.append("absent")
+    if chronic_fail: flags.append("chronic_failing")
+    if chronic_abs: flags.append("chronic_absent")
+    return {"status": status, "label": STATUS_LABELS[status], "flags": flags, "evidence": evidence,
+            "trail": trail, "terms_on_record": len(periods),
+            "avg_sba": None if cur["avg"] is None else round(cur["avg"], 1),
+            "attendance_pct": None if cur["att"] is None else round(cur["att"] * 100, 1),
+            "failing_subjects": cur["below50"],
+            "next_steps": status_next_steps(status, flags, cur, severe_att, very_low, n)}
+
+def status_next_steps(status, flags, cur, severe_att, very_low, n_terms):
+    """Concrete steps for the admin. Attendance steps follow the national Policy on Learner Attendance;
+    the school should still apply its own code of conduct and district circulars."""
+    steps = []
+    def add(who, what, when):
+        steps.append({"who": who, "what": what, "when": when})
+    absent = "absent" in flags or status in ("chronic_absent", "critical")
+    failing = "failing" in flags or status in ("chronic_failing", "critical")
+    if status in ("on_track", "improving"):
+        add("Class teacher", "No action needed. Keep encouraging the learner" + (" and note the improvement to the parent." if status == "improving" else "."), "Next term")
+        return steps
+    if absent:
+        add("Principal / admin clerk", "Check the class register for unexplained runs of absence. Contact the parent or guardian and record every contact on the learner's profile.", "This week")
+        if status in ("chronic_absent", "critical") or severe_att:
+            add("Principal", "Meet the parent. Explain why regular attendance matters and the legal duty to attend school, agree an attendance plan, and find out the real reason for absence (transport, illness, home, work, safety).", "Within 2 weeks")
+            add("Principal", "If absence is unexplained for 3 or more consecutive days despite contact, involve the district office and social development. If it reaches 10 consecutive school days, follow the cancellation procedure in the attendance policy (ask the parent whether the learner has withdrawn first).", "As soon as the register shows it")
+    if failing:
+        add("Subject teachers + HOD", "Identify which subjects and which topics the learner is missing. Set up catch-up lessons or a revised assessment plan with dates, and give the parent the plan in writing.", "Within 2 weeks")
+        if status in ("chronic_failing", "critical"):
+            add("School-Based Support Team (SBST)", "Refer the learner. Failing across terms points to a barrier to learning (language, learning difficulty, home circumstances, hunger, eyesight or hearing) that needs a support plan rather than more of the same teaching.", "Next SBST meeting")
+        if "promotion" in flags:
+            add("Principal / HOD", "Warn the parent in writing that the learner is at risk of not being promoted, and show which subjects need to improve.", "Before the next assessment cycle")
+    if status == "critical":
+        add("Principal", "Treat this as the school's top priority: one named staff member owns the case and reports progress at each SBST meeting.", "This week")
+    if status in ("new_concern", "declining", "watch"):
+        add("Class teacher", "Speak to the learner and note the cause. Re-check after the next upload; escalate if it repeats next term.", "Within 2 weeks")
+    if n_terms < 2 and status != "watch":
+        add("Admin", "Only one term is on record, so this is a first signal. Upload earlier terms to see whether it is a pattern.", "When available")
+    return steps
+
+def learner_statuses(history, year, term, names, active_ids):
+    cur_key = (year, term)
+    by = {}
+    for r in history:
+        p = (int(r["year"]), int(r["term"]))
+        if p <= cur_key:
+            by.setdefault(r["id_number"], {}).setdefault(p, []).append(r)
+    out = []
+    for lid, bp in by.items():
+        if cur_key not in bp:
+            continue
+        st = learner_status(lid, bp, cur_key)
+        grade = max((int(x["grade"]) for x in bp[cur_key] if x.get("grade") is not None), default=None)
+        out.append({"id_number": lid, "name": names.get(lid, ""), "grade": grade,
+                    "has_active_intervention": lid in active_ids, **st})
+    out.sort(key=lambda x: (STATUS_ORDER.index(x["status"]), x["avg_sba"] if x["avg_sba"] is not None else 999))
+    return out
+
 def build_summary(history, year, term, names=None, interventions=None):
     names = names or {}
     interventions = interventions or []
@@ -606,6 +770,11 @@ def build_summary(history, year, term, names=None, interventions=None):
         at_risk.append({"id_number": lid, "name": names.get(lid, ""), "has_active_intervention": lid in active_ids,
                         "suggested": suggest_interventions(r), **r})
     top = at_risk[:100]
+    roster = learner_statuses(history, year, term, names, active_ids)
+    status_counts_l = {k: 0 for k in STATUS_ORDER}
+    for x in roster:
+        status_counts_l[x["status"]] += 1
+    need_help = [x for x in roster if x["status"] in ("critical", "chronic_failing", "chronic_absent", "new_concern")]
 
     status_counts = {s: 0 for s in ("planned", "in_progress", "completed", "cancelled")}
     for iv in interventions:
@@ -629,6 +798,10 @@ def build_summary(history, year, term, names=None, interventions=None):
         "attendance_buckets": [{"label": k, "learners": v} for k, v in buckets.items()],
         "trend": trend,
         "at_risk": top,
+        "learner_status": {"counts": status_counts_l, "labels": STATUS_LABELS, "order": STATUS_ORDER,
+                           "multi_term": len(periods) >= 2,
+                           "needing_action_without_plan": sum(1 for x in need_help if not x["has_active_intervention"])},
+        "roster": roster[:400],
         "at_risk_total": len(at_risk),
         "interventions": {
             "counts": status_counts,
@@ -645,9 +818,35 @@ def rule_recommendations(s):
     recs = []
     if s["empty"]:
         return recs
-    def add(priority, category, title, detail):
-        recs.append({"priority": priority, "category": category, "title": title, "detail": detail})
+    def add(priority, category, title, detail, status=None):
+        r = {"priority": priority, "category": category, "title": title, "detail": detail}
+        if status:
+            r["status"] = status   # the UI uses this to jump to those learners in the roster
+        recs.append(r)
 
+    lc = s.get("learner_status", {}).get("counts", {})
+    if lc.get("critical"):
+        k = lc["critical"]
+        add("high", "Learners", f"{k} learner{'s are' if k != 1 else ' is'} both failing and missing school",
+            "See these first. Each needs a parent meeting, a named staff owner and a referral to the School-Based Support Team.", "critical")
+    if lc.get("chronic_failing"):
+        k = lc["chronic_failing"]
+        add("high", "Learners", f"{k} learner{'s have' if k != 1 else ' has'} been failing for two or more terms",
+            "Repeating the same teaching will not change the result. Set up catch-up plans with dates, tell the parents in writing and refer to the SBST.", "chronic_failing")
+    if lc.get("chronic_absent"):
+        k = lc["chronic_absent"]
+        add("high", "Learners", f"{k} learner{'s have' if k != 1 else ' has'} been missing school for two or more terms",
+            "Contact parents, record every contact, agree attendance plans and involve the district office where absence stays unexplained.", "chronic_absent")
+    if lc.get("new_concern"):
+        k = lc["new_concern"]
+        add("medium", "Learners", f"{k} learner{'s are' if k != 1 else ' is'} a new concern this term",
+            ("Their first failing or low-attendance term. Act early before it becomes a pattern."
+             if s["learner_status"].get("multi_term") else
+             "Only one term is on record, so these are first signals. Upload earlier terms to tell a one-off from a pattern."), "new_concern")
+    if lc.get("declining"):
+        k = lc["declining"]
+        add("medium", "Learners", f"{k} learner{'s are' if k != 1 else ' is'} slipping",
+            "Marks or attendance dropped sharply since last term although they have not failed. A quick conversation now is cheap.", "declining")
     n = max(1, s["learners"])
     high, med = s["risk"]["high"], s["risk"]["medium"]
     unassigned = s["interventions"]["high_risk_without_active"]
@@ -694,6 +893,7 @@ def anonymised_metrics(s):
     return {
         "period": s["period"]["label"], "learners": s["learners"], "avg_sba": s["avg_sba"],
         "attendance_pct": s["attendance_pct"], "risk_counts": s["risk"],
+        "learner_status_counts": s.get("learner_status", {}).get("counts", {}),
         "weakest_subjects": [{k: x[k] for k in ("subject", "avg_sba", "pass_rate")} for x in s["by_subject"][:5]],
         "by_grade": [{k: g[k] for k in ("grade", "learners", "avg_sba", "attendance_pct", "high_risk")} for g in s["by_grade"]],
         "attendance_buckets": s["attendance_buckets"],
@@ -1089,6 +1289,7 @@ class DataWranglerServer(BaseHTTPRequestHandler):
             if rate_ok(f"email:{email}", EMAIL_PER_ADDRESS_PER_HOUR) and rate_ok("email:global", EMAIL_GLOBAL_PER_HOUR):
                 emailed = send_email(email, "Your Data Wrangler school token", build_token_email([(school_name, new_token)]))
                 log(f"DEBUG: Registration email to {mask_email(email)}: {'sent' if emailed else 'FAILED'}")
+        log(f"AUDIT: school registered: {school_name[:40]} (email {'given' if email else 'none'})")
         self._json(201, {"token": new_token, "school_name": school_name, "emailed": emailed})
 
     # -- LOGIN: checks the token and tells the app which school it belongs to
@@ -1106,7 +1307,29 @@ class DataWranglerServer(BaseHTTPRequestHandler):
             return self._json(500, {"detail": "Could not reach the database."})
         if not school:
             return self._json(403, {"detail": "Invalid School Token"})
+        log(f"AUDIT: school={school['id']} logged in from {ip}")
         self._json(200, {"school_name": school["school_name"], "school_id": school["id"]})
+
+    # -- TOKEN ROTATION: issues a new token and kills the old one at once
+    def _rotate_token(self):
+        school = self._auth()
+        if not school:
+            return
+        sid = school["id"]
+        if not rate_ok(f"rotate:{sid}", 5):
+            return self._json(429, {"detail": "Too many token changes. Please try again later."})
+        new_token = f"school-{secrets.token_hex(8)}"
+        supabase_request("PATCH", f"sasams_schools?id=eq.{q(sid)}", {"api_token": new_token})
+        log(f"AUDIT: school={sid} rotated its token (old token revoked)")
+        emailed = False
+        try:
+            rows = supabase_get(f"sasams_schools?id=eq.{q(sid)}&select=contact_email&limit=1")
+            email = clean_email((rows[0] or {}).get("contact_email")) if rows else ""
+            if email and EMAIL_ENABLED and rate_ok(f"email:{email}", EMAIL_PER_ADDRESS_PER_HOUR):
+                emailed = send_email(email, "Your new Data Wrangler school token", build_token_email([(school["school_name"], new_token)]))
+        except Exception as e:
+            log(f"DEBUG: Rotate email failed: {e}")
+        self._json(200, {"token": new_token, "emailed": emailed})
 
     # -- SEND TOKEN TO EMAIL ------------------------------------------------
     def _send_token(self):
@@ -1184,6 +1407,7 @@ class DataWranglerServer(BaseHTTPRequestHandler):
     def _analytics_summary(self, school, qs):
         summary, _ = self._summary_for(school["id"], qs)
         summary["school_name"] = school["school_name"]
+        summary["recommendations"] = rule_recommendations(summary)
         self._json(200, summary)
 
     def _learner_profile(self, school, id_number):
@@ -1230,9 +1454,11 @@ class DataWranglerServer(BaseHTTPRequestHandler):
         if not re.match(r"^\d{13}$", id_number):
             raise ValueError("A valid 13-digit ID number is required.")
         # The learner must belong to THIS school, or the request is refused.
-        known = supabase_request("GET", f"sasams_students?school_id=eq.{q(sid)}&id_number=eq.{q(id_number)}&select=id_number&limit=1")
+        known = supabase_request("GET", f"sasams_student_history?school_id=eq.{q(sid)}&id_number=eq.{q(id_number)}&select=id_number&limit=1")
         if not known:
-            return self._json(404, {"detail": "That learner is not in your school's data."})
+            known = supabase_request("GET", f"sasams_students?school_id=eq.{q(sid)}&id_number=eq.{q(id_number)}&select=id_number&limit=1")
+        if not known:
+            return self._json(404, {"detail": "No saved data for this learner yet. Upload the term's CSV and press Commit first, then add the support plan."})
         row = clean_intervention_fields(data, creating=True)
         history = load_history(sid)
         periods = periods_in(history)
@@ -1354,6 +1580,7 @@ class DataWranglerServer(BaseHTTPRequestHandler):
 
     def _report(self, school, qs):
         sid = school["id"]
+        log(f"AUDIT: school={sid} opened the school report")
         summary, _ = self._summary_for(sid, qs)
         out = {"school_name": school["school_name"], "generated_at": now_iso(), "summary": summary}
         if summary["empty"]:
@@ -1416,6 +1643,8 @@ class DataWranglerServer(BaseHTTPRequestHandler):
             return self._login()
         if route == "/api/v1/send-token":
             return self._send_token()
+        if route == "/api/v1/token/rotate":
+            return self._guard(self._rotate_token)
         if route == "/api/v1/interventions":
             return self._guard(self._intervention_create)
         if route == "/api/v1/recommendations":
@@ -1511,6 +1740,8 @@ class DataWranglerServer(BaseHTTPRequestHandler):
 
         # Phase 3: keep a per-term snapshot for trends. A failure here must never
         # undo or hide a successful ingest (e.g. the Phase 3 SQL not run yet).
+        if not is_dry_run:
+            log(f"AUDIT: school={school_id} committed {len(valid_records)} records for {year} T{term}")
         history_saved = None
         if not is_dry_run and valid_records:
             try:

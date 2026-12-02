@@ -88,6 +88,14 @@ try:
     s, e = call("GET", "/analytics/summary?year=2026&term=4", TA); check("empty period flagged", e["empty"] is True)
     s, sb = call("GET", "/analytics/summary", TB); check("tenant B sees only own data", sb["learners"] == 1 and all(x["id_number"] == B1 for x in sb["at_risk"]))
 
+    # -- token rotation / revocation
+    s, rt = call("POST", "/token/rotate", TB, body={})
+    check("rotate gives a new token", s == 200 and rt["token"].startswith("school-") and rt["token"] != TB, str(rt))
+    s, _ = call("GET", "/analytics/summary", TB); check("old token revoked at once", s == 403)
+    s, sb2 = call("GET", "/analytics/summary", rt["token"]); check("new token works and sees same data", s == 200 and sb2["learners"] == 1)
+    s, _ = call("POST", "/token/rotate", None, body={}); check("rotate needs a token", s == 403)
+    TB = rt["token"]
+
     # -- auth
     s, _ = call("GET", "/analytics/summary"); check("no token 403", s == 403)
     s, _ = call("GET", "/analytics/summary", "school-bad"); check("bad token 403", s == 403)

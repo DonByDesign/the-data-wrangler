@@ -1,6 +1,6 @@
 /* The Data Wrangler service worker: caches the app shell only.
    API calls (cross-origin POSTs to the Render backend) are never cached. */
-const CACHE = 'dw-shell-v2';
+const CACHE = 'dw-shell-v3';
 const SHELL = ['./', './index.html', './manifest.webmanifest'];
 
 self.addEventListener('install', e => {
