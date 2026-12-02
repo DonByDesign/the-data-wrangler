@@ -37,7 +37,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: docker build -t data-wrangler-api .
-      - uses: aquasecurity/trivy-action@0.28.0
+      # Pinned to a commit, not a tag: in March 2026 most trivy-action tags were hijacked (only 0.35.0 survived).
+      - uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1 # 0.35.0
         with:
           image-ref: data-wrangler-api
           severity: CRITICAL,HIGH
