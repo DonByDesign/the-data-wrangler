@@ -16,6 +16,9 @@ def filt(rows, q):
         if col in ("select", "limit", "offset", "order", "on_conflict"): continue
         v = vals[0]
         if v.startswith("eq."): rows = [r for r in rows if str(r.get(col)) == unquote(v[3:])]
+        elif v.startswith("ilike."):
+            pat = unquote(v[6:]); lit = pat.replace("\\*", "\0").replace("\\_", "_").replace("\\%", "%").replace("\0", "*")
+            rows = [r for r in rows if str(r.get(col)).lower() == lit.lower()]
         elif v.startswith("in."): s = set(v[4:-1].split(",")); rows = [r for r in rows if str(r.get(col)) in s]
         else: raise AssertionError("unsupported filter " + v)
     return rows
@@ -86,6 +89,8 @@ class H(BaseHTTPRequestHandler):
         for r in rows:
             r = dict(r)
             if t == "sasams_schools": r["id"] = str(uuid.uuid4()); r["created_at"] = datetime.datetime.now(datetime.timezone.utc).isoformat()
+            if t == "sasams_schools" and any(x["school_name"].strip().lower() == r["school_name"].strip().lower() for x in T[t]):
+                return self._send(409, {"code": "23505", "message": "duplicate key value violates unique constraint"})
             if t in UNIQUE:
                 key = UNIQUE[t]; ex = next((x for x in T[t] if all(x.get(k) == r.get(k) for k in key)), None)
                 if ex is not None:

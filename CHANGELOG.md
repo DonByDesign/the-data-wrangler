@@ -1,5 +1,10 @@
 # Changelog
 
+## v3.4: Server wake-up and unique school names
+- The page wakes the sleeping server as soon as it opens and shows "Waking up the server…" in the login and register windows. Buttons wait for the server, then carry on by themselves.
+- Registration refuses a school name that is already taken (ignoring capitals and extra spaces) and tells the user to use "Forgot your token?" or add their town to the name. `SQL/unique_school_names.sql` makes the database enforce the same rule.
+- `HEAD /api/v1/health` is answered, so uptime monitors can keep the server awake.
+
 ## v3.3: Learner status, token control, Firebase
 - Learner status engine: failing and absent, chronically failing, chronically absent, new concern, declining, watch, on track, improving, each with evidence and next steps (who, what, when) based on the national Policy on Learner Attendance and the Grade 10-12 promotion rules.
 - Insights redesigned around an admin action plan and a filterable learner list; one-click support plans.

@@ -89,6 +89,20 @@ def sanitize_string(v: str) -> str:
     # Strip markup and trim, but keep legitimate punctuation (D'Souza, O'Neil).
     return re.sub(r"<[^>]*>", "", str(v)).strip()
 
+def school_name_key(name: str) -> str:
+    """Two names count as the same school if they match ignoring case and extra spaces."""
+    return re.sub(r"\s+", " ", str(name)).strip().casefold()
+
+def school_name_taken(name: str) -> bool:
+    key = school_name_key(name)
+    pattern = re.sub(r"([\\%_*])", r"\\\1", re.sub(r"\s+", " ", name).strip())
+    rows = supabase_get(f"sasams_schools?school_name=ilike.{urllib.parse.quote(pattern, safe='')}&select=school_name&limit=20")
+    return any(school_name_key(r.get("school_name", "")) == key for r in rows)
+
+DUPLICATE_NAME_MSG = ("A school with this name is already registered. If it is your school, use "
+                      "'Forgot your token?' on the login screen. If it is a different school, add your town or "
+                      "suburb to the name, for example 'Sunrise High (Soweto)'.")
+
 def validate_sa_id(id_str: str):
     if not re.match(r"^\d{13}$", id_str):
         return False, "Must be exactly 13 digits."
@@ -1251,9 +1265,12 @@ class DataWranglerServer(BaseHTTPRequestHandler):
             return self._json(429, {"detail": "Too many registrations. Please try again later."})
         try:
             data = self._read_json()
-            school_name = sanitize_string(data.get("school_name", ""))
+            school_name = re.sub(r"\s+", " ", sanitize_string(data.get("school_name", "")))
             if not school_name:
                 raise ValueError("School name is required.")
+            if school_name_taken(school_name):
+                log(f"AUDIT: registration refused, name already taken: {school_name[:40]}")
+                return self._json(409, {"detail": DUPLICATE_NAME_MSG})
             email = clean_email(data.get("email"))
 
             new_token = f"school-{secrets.token_hex(8)}"
@@ -1275,6 +1292,8 @@ class DataWranglerServer(BaseHTTPRequestHandler):
             with urllib.request.urlopen(req, timeout=15) as response:
                 response.read()
         except urllib.error.HTTPError as e:
+            if e.code == 409:   # unique index on the school name caught a simultaneous duplicate
+                return self._json(409, {"detail": DUPLICATE_NAME_MSG})
             # THIS WILL SHOW IN RENDER LOGS TO DEBUG DATABASE REJECTIONS
             log(f"DEBUG: Registration failed: HTTP {e.code} {e.read().decode('utf-8', 'ignore')[:300]}")
             return self._json(400, {"detail": "Registration failed: the database rejected the request (see server logs)."})
@@ -1602,6 +1621,13 @@ class DataWranglerServer(BaseHTTPRequestHandler):
         except urllib.error.HTTPError as e:
             log(f"DEBUG: Term report read failed: HTTP {e.code} (run the Phase 3 SQL?)")
         self._json(200, out)
+
+    def do_HEAD(self):
+        # Uptime monitors often use HEAD. Answer the health check without a body.
+        route = urllib.parse.urlsplit(self.path).path.rstrip("/")
+        self.send_response(200 if route == "/api/v1/health" else 404)
+        self.send_header("Content-Length", "0")
+        self.end_headers()
 
     def do_GET(self):
         parts = urllib.parse.urlsplit(self.path)

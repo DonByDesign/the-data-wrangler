@@ -79,6 +79,20 @@ try:
         mp_.click('[data-ws="insights"]'); mp_.wait_for_selector(".st-tiles"); mp_.wait_for_timeout(500)
         check("no horizontal overflow on phone", mp_.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1"))
         mp_.wait_for_timeout(7500); mp_.screenshot(path=f"{OUT}/5_phone.png")
+        # waking the server + duplicate school name
+        w = br.new_context(viewport={"width": 1000, "height": 800}); w.add_init_script(f"window.DW_API_URL='http://127.0.0.1:{API_PORT}/api/v1'")
+        cnt = {"n": 0}
+        def health(route):
+            cnt["n"] += 1
+            route.abort() if cnt["n"] <= 2 else route.continue_()
+        w.route("**/api/v1/health", health)
+        wp = w.new_page(); wp.goto(f"http://127.0.0.1:{WEB}/index.html"); wp.click("#navBtn"); wp.wait_for_timeout(800)
+        check("shows waking message while server is asleep", "Waking up the server" in wp.inner_text("#loginModal"))
+        wp.wait_for_function("!document.querySelector('#loginModal [data-srv]').textContent", timeout=20000)
+        check("message disappears once server answers", True)
+        wp.evaluate("openRegister()"); wp.fill("#schoolNameInput", "  demo   HIGH "); wp.click("#registerBtn"); wp.wait_for_timeout(1200)
+        check("duplicate school name shows inline message", "already registered" in wp.inner_text("#regNameErr") and wp.is_visible("#regNameErr"))
+        wp.screenshot(path=f"{OUT}/6_duplicate_name.png")
         check("no page errors", not errs)
         if errs: print(errs)
         br.close()

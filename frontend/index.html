@@ -264,6 +264,9 @@
   .subpanel { text-align: left; margin: 0 0 16px; padding: 14px; border-radius: 14px; background: var(--surface-2); border: 1px solid var(--border); }
   .subpanel .field { margin-bottom: 10px; }
   .subpanel .btn { width: 100%; }
+  .srv { font-size: 12.5px; padding: 8px 12px; border-radius: 10px; background: var(--warn-bg); color: var(--warn); margin: 0 0 14px; text-align: left; }
+  .srv.err, .name-err { color: var(--err); }
+  .name-err { font-size: 13px; text-align: left; margin: 0 4px 12px; }
   .hint { font-size: 12.5px; color: var(--muted); margin: -4px 4px 14px; text-align: left; }
   .reg-status { font-size: 13.5px; margin: 0 0 12px; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); text-align: left; }
   .reg-status.ok { background: var(--ok-bg); color: var(--ok); } .reg-status.warn { background: var(--warn-bg); color: var(--warn); }
@@ -549,6 +552,7 @@
     <div class="lock"><svg class="i" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/></svg></div>
     <h2 id="loginTitle" data-i18n="login.t">School Login</h2>
     <p class="sub" data-i18n="login.sub">Enter your school token to open the workspace.</p>
+    <div class="srv" data-srv hidden role="status"></div>
     <div class="field" id="tokenField"><label class="lb" for="tokenInput" data-i18n="login.token">API token</label><input type="password" id="tokenInput" autocomplete="off" spellcheck="false">
       <button class="icon-btn" id="toggleToken" type="button" aria-label="Show"><svg class="i" viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
     <button class="linkbtn" id="forgotBtn" type="button" data-i18n="login.forgot">Forgot your token?</button>
@@ -574,9 +578,11 @@
       <div class="lock" style="background: var(--primary);"><svg class="i" viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg></div>
       <h2>Register School</h2>
       <p class="sub">Create an account to generate your secure access token.</p>
+      <div class="srv" data-srv hidden role="status"></div>
       <div class="field">
         <input type="text" id="schoolNameInput" placeholder="e.g. Galeshewe High School" autocomplete="off" maxlength="120" style="padding: 14px 16px;">
       </div>
+      <p class="name-err" id="regNameErr" hidden role="alert"></p>
       <div class="field" style="margin-bottom: 6px;">
         <input type="email" id="regEmailInput" placeholder="Email address (optional)" autocomplete="email" spellcheck="false" maxlength="254" style="padding: 14px 16px;">
       </div>
@@ -1068,12 +1074,39 @@ async function loginRequest(token) {
 }
 
 let authBusy = false;
+/* ---- wake the server (free hosting sleeps when idle) ---- */
+const srv = { ready: false, lastOk: 0, running: false, waiters: [] };
+const napMs = ms => new Promise(r => setTimeout(r, ms));
+function showSrv(msg, cls) { document.querySelectorAll('[data-srv]').forEach(e => { e.hidden = !msg; e.textContent = msg || ''; e.className = 'srv' + (cls ? ' ' + cls : ''); }); }
+async function pingServer() {
+  const c = new AbortController(), tm = setTimeout(() => c.abort(), 8000);
+  try { const r = await fetch(API_URL + '/health', { cache: 'no-store', signal: c.signal }); return r.ok; } catch (_) { return false; } finally { clearTimeout(tm); }
+}
+function serverUp() { srv.ready = true; srv.lastOk = Date.now(); srv.running = false; showSrv(''); srv.waiters.splice(0).forEach(f => f()); }
+async function warmUp() {
+  if (srv.running || (srv.ready && Date.now() - srv.lastOk < 10 * 60 * 1000)) return;
+  srv.running = true; srv.ready = false;
+  showSrv('Waking up the server. This can take up to a minute the first time. Please wait…');
+  for (let i = 0; i < 40; i++) { if (await pingServer()) return serverUp(); await napMs(3000); }
+  srv.running = false; showSrv('The server is slow to respond. You can still try to continue.', 'err'); srv.waiters.splice(0).forEach(f => f());
+}
+async function whenServerReady(btn) {
+  if (srv.ready) return;
+  const old = btn.textContent; btn.textContent = 'Waking server…'; warmUp();
+  await Promise.race([new Promise(r => srv.waiters.push(r)), napMs(100000)]);
+  btn.textContent = old;
+}
+warmUp();
+document.addEventListener('visibilitychange', () => { if (!document.hidden) warmUp(); });
+
 async function authenticate() {
   if (authBusy) return;
   const token = $('tokenInput').value.trim();
   if (!token || /[^\x21-\x7E]/.test(token)) { flagInvalid('tokenField'); toast(t('toast.token'), 'error'); return; }
   authBusy = true;
-  const btn = $('loginBtn'); btn.disabled = true; btn.textContent = t('login.checking');
+  const btn = $('loginBtn'); btn.disabled = true;
+  await whenServerReady(btn);
+  btn.textContent = t('login.checking');
   try {
     const r = await loginRequest(token);
     if (r.status === 403) { flagInvalid('tokenField'); toast(t('toast.invalid'), 'error'); return; }
@@ -1164,7 +1197,9 @@ $('registerBtn').addEventListener('click', async () => {
   if (!name) { toast('Please enter your school name.', 'error'); return; }
   if (email && !EMAIL_RE.test(email)) { toast('Please enter a valid email address.', 'error'); return; }
 
-  const btn = $('registerBtn'); btn.disabled = true; btn.textContent = 'Generating...';
+  const btn = $('registerBtn'); btn.disabled = true; $('regNameErr').hidden = true;
+  await whenServerReady(btn);
+  btn.textContent = 'Generating...';
   try {
     const res = await fetch(`${API_URL}/register`, {
       method: 'POST',
@@ -1173,6 +1208,7 @@ $('registerBtn').addEventListener('click', async () => {
     });
     let data = null; try { data = await res.json(); } catch (_) {}
     if (res.ok && data && data.token) { lastReg = { token: data.token, email }; showRegSuccess(data, email); }
+    else if (res.status === 409) { const e = $('regNameErr'); e.textContent = (data && data.detail) || 'That school name is already registered.'; e.hidden = false; $('schoolNameInput').focus(); }
     else toast('Registration failed: ' + ((data && data.detail) || 'Unknown error'), 'error');
   } catch (e) {
     toast('Could not connect to the server.', 'error');

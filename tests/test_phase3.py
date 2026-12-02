@@ -88,6 +88,13 @@ try:
     s, e = call("GET", "/analytics/summary?year=2026&term=4", TA); check("empty period flagged", e["empty"] is True)
     s, sb = call("GET", "/analytics/summary", TB); check("tenant B sees only own data", sb["learners"] == 1 and all(x["id_number"] == B1 for x in sb["at_risk"]))
 
+    # -- duplicate school names
+    s, d1 = call("POST", "/register", None, body={"school_name": "School A"}); check("exact duplicate name refused", s == 409 and "already registered" in d1["detail"], str(d1))
+    s, d2 = call("POST", "/register", None, body={"school_name": "  school   a "}); check("duplicate ignoring case and spaces refused", s == 409)
+    s, d3 = call("POST", "/register", None, body={"school_name": "School A (Soweto)"}); check("a different name still works", s == 201, str(d3))
+    s, d4 = call("POST", "/register", None, body={"school_name": "100%_Odd *Name"}); check("odd characters register once", s == 201, str(d4))
+    s, d5 = call("POST", "/register", None, body={"school_name": "100%_odd *name"}); check("odd characters duplicate refused", s == 409, str(d5))
+    s, d6 = call("POST", "/register", None, body={"school_name": "School"}); check("name that is only a prefix is allowed", s == 201, str(d6))
     # -- token rotation / revocation
     s, rt = call("POST", "/token/rotate", TB, body={})
     check("rotate gives a new token", s == 200 and rt["token"].startswith("school-") and rt["token"] != TB, str(rt))

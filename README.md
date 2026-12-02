@@ -102,7 +102,8 @@ Do the steps in this order.
 
 **1. Database.** In Supabase, open SQL Editor, paste a file, and press Run. Both files are safe to run again.
    1. `SQL/phase3_setup.sql`: term history, interventions and term-report tables.
-   2. `SQL/students_unique_key.sql`: adds the missing `school_id` column to the learner table, removes duplicate learner rows and adds the unique key that makes re-uploads update instead of duplicate. Run it before deploying a `main.py` that uses it.
+   2. `SQL/unique_school_names.sql`: makes school names unique. It first lists any duplicates; rename or delete those rows, then run it again.
+3. `SQL/students_unique_key.sql`: adds the missing `school_id` column to the learner table, removes duplicate learner rows and adds the unique key that makes re-uploads update instead of duplicate. Run it before deploying a `main.py` that uses it.
 
 **2. API on Render.** Connect the GitHub repo and set the environment variables in [Configuration](#configuration). Pushing to `main` redeploys.
 
@@ -201,6 +202,8 @@ Only anonymised counts: total, valid and invalid rows, how many errors of each t
 | Logs: `Gemini HTTP 403` | Bad key or a billing problem on the Gemini key. |
 | Logs: `Email provider rejected ...` | Check the Brevo API key and that `MAIL_FROM` is a verified sender. |
 | "Could not connect to the server" | The free Render server may be waking up. Wait about a minute and retry. |
+| Login or register takes up to a minute | The free Render server sleeps after about 15 minutes idle. The page wakes it when it opens and shows "Waking up the server…". To keep it awake, add a free monitor at uptimerobot.com that checks `https://the-data-wrangler.onrender.com/api/v1/health` every 5 minutes. |
+| "A school with this name is already registered" | Names are unique, ignoring capitals and extra spaces. If it is your school, use "Forgot your token?". Otherwise add your town to the name, for example "Sunrise High (Soweto)". |
 | Site still looks old after a deploy | Hard-refresh (Ctrl+Shift+R). The app caches its shell for offline use. |
 
 ## Engineering history
