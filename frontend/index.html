@@ -67,7 +67,7 @@
   nav { position: sticky; top: 0; z-index: 50; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;
     padding: 12px clamp(14px, 4vw, 40px); background: color-mix(in srgb, var(--bg) 72%, transparent);
     backdrop-filter: blur(18px) saturate(160%); -webkit-backdrop-filter: blur(18px) saturate(160%); border-bottom: 1px solid var(--border); }
-  .logo { display: flex; align-items: center; gap: 10px; font-weight: 700; letter-spacing: -.02em; font-size: 17px; }
+  .logo { text-decoration: none; color: inherit; display: flex; align-items: center; gap: 10px; font-weight: 700; letter-spacing: -.02em; font-size: 17px; }
   .logo-mark { width: 34px; height: 34px; border-radius: 9px; background: var(--primary); display: grid; place-items: center; }
   .logo-mark svg { stroke: #fff; }
   .nav-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -293,7 +293,6 @@
   .reg-school { font-weight: 600; margin: 0 0 4px; word-break: break-word; }
   .modal .btn-primary { width: 100%; padding: 14px; }
   .modal .cancel { margin-top: 14px; font-size: 13px; color: var(--muted); cursor: pointer; background: none; border: 0; }
-  .keys-grid { display: grid; grid-template-columns: auto 1fr; gap: 10px 16px; text-align: left; font-size: 14px; align-items: center; margin-bottom: 8px; }
   kbd { font-family: ui-monospace, Menlo, monospace; font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 7px; background: var(--surface-2); border: 1px solid var(--border-strong); border-bottom-width: 2px; justify-self: start; }
 
   .scrim { position: fixed; inset: 0; z-index: 90; background: rgba(0,0,0,.3); opacity: 0; visibility: hidden; transition: opacity .25s, visibility .25s; }
@@ -315,7 +314,6 @@
   #confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 300; }
 
   .reveal { opacity: 0; transform: translateY(18px); transition: opacity .7s, transform .7s; } .reveal.show { opacity: 1; transform: none; }
-  @media (max-width: 700px) { #keysBtn { display: none; } }
   @media (max-width: 560px) { .stage { height: 360px; } .row { grid-template-columns: 1fr auto; } .rname { display: none; } .f1, .f2 { display: none; } .logo span { display: none; } }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } .reveal { opacity: 1; transform: none; } }
 
@@ -435,10 +433,10 @@
 <noscript><p style="padding:16px;text-align:center">The Data Wrangler needs JavaScript to check your files in the browser. Please enable it and reload.</p></noscript>
 
 <nav>
-  <div class="logo">
+  <a class="logo" href="#home" id="logoLink" aria-label="The Data Wrangler, home">
     <div class="logo-mark"><svg class="i" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg></div>
     <span>The Data Wrangler</span>
-  </div>
+  </a>
   <div class="nav-actions">
     <button class="btn btn-ghost btn-sm" id="installBtn" hidden><svg class="i" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg><span data-i18n="nav.install">Install</span></button>
     <button class="btn btn-ghost btn-sm" id="historyBtn" hidden><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span data-i18n="nav.history">History</span></button>
@@ -446,14 +444,13 @@
       <option value="en">English</option><option value="af">Afrikaans</option><option value="zu">isiZulu</option><option value="tn">Setswana</option>
     </select>
     <button class="icon-btn" id="themeBtn" aria-label="Toggle theme" data-i18n-aria="nav.theme"></button>
-    <button class="icon-btn" id="keysBtn" aria-label="Keyboard shortcuts" data-i18n-aria="nav.keys"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h.01M11 10h.01M15 10h.01M7 14h10"/></svg></button>
-    <button class="btn btn-ghost btn-sm" id="rotateBtn" hidden title="Replace your school token. The old one stops working.">New token</button>
+    <button class="btn btn-ghost btn-sm" id="rotateBtn" hidden title="Replace your school token. The old one stops working." data-i18n="x.token">New token</button>
     <button class="btn btn-ghost btn-sm" id="navBtn" data-i18n="nav.access">Access Portal</button>
   </div>
 </nav>
 
 <!-- Landing -->
-<main id="landingPage">
+<main id="landingPage"><span id="home"></span>
   <div class="container">
     <section class="hero">
       <span class="badge"><span class="dot"></span><span data-i18n="hero.badge">Built for SA-SAMS schools</span></span>
@@ -461,7 +458,7 @@
       <p class="lead" data-i18n="hero.lead">Upload your export to instantly catch missing IDs, anomalies and errors before submitting to the DDD dashboard.</p>
       <div class="hero-cta">
         <button class="btn btn-primary btn-lg" data-open-login><span data-i18n="hero.cta">Start Pre-Flight Validation</span><svg class="i" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
-        <button class="btn btn-ghost btn-lg" id="demoBtn" type="button">See a live demo</button>
+        <button class="btn btn-ghost btn-lg" id="demoBtn" type="button" data-i18n="x.demo">See a live demo</button>
         <a class="btn btn-ghost btn-lg" href="#how" data-i18n="hero.how">How it works</a>
       </div>
 
@@ -511,7 +508,7 @@
       </div>
     </section>
     <footer>© <span id="yr"></span> The Data Wrangler · <span data-i18n="foot">Built for South African schools</span>
-      <nav class="foot-links" aria-label="Legal"><button type="button" data-legal-open="privacy">Privacy</button><button type="button" data-legal-open="terms">Terms</button><button type="button" data-legal-open="security">Security</button><button type="button" data-legal-open="data">Your data</button></nav></footer>
+      <nav class="foot-links" aria-label="Legal"><button type="button" data-legal-open="privacy" data-i18n="x.fPrivacy">Privacy</button><button type="button" data-legal-open="terms" data-i18n="x.fTerms">Terms</button><button type="button" data-legal-open="security" data-i18n="x.fSecurity">Security</button><button type="button" data-legal-open="data" data-i18n="x.fData">Your data</button></nav></footer>
   </div>
 </main>
 
@@ -523,9 +520,9 @@
       <button class="chip chip-btn" id="schoolChip" data-i18n-aria="ws.switch" aria-label="Switch school"><span class="dot"></span><span id="schoolLabel"></span></button>
     </div>
     <div class="ws-tabs"><div class="tabs" role="tablist" id="wsTabs">
-      <button class="tab" role="tab" data-ws="upload" aria-selected="true">Upload &amp; validate</button>
-      <button class="tab" role="tab" data-ws="insights" aria-selected="false">Insights</button>
-      <button class="tab" role="tab" data-ws="interventions" aria-selected="false">Interventions</button>
+      <button class="tab" role="tab" data-ws="upload" aria-selected="true" data-i18n="x.tabUpload">Upload &amp; validate</button>
+      <button class="tab" role="tab" data-ws="insights" aria-selected="false" data-i18n="x.tabIns">Insights</button>
+      <button class="tab" role="tab" data-ws="interventions" aria-selected="false" data-i18n="x.tabIv">Interventions</button>
     </div></div>
     <div class="panel" id="uploadPanel">
       <div class="stepper">
@@ -536,7 +533,7 @@
       <div class="period-row" id="periodRow">
         <label>Term <select class="sel" id="termSel"><option>1</option><option>2</option><option>3</option><option>4</option></select></label>
         <label>Year <select class="sel" id="yearSel"></select></label>
-        <span class="hint">Each upload is saved as a snapshot for this term, so you can see trends. Uploading the same term again replaces it.</span>
+        <span class="hint" data-i18n="x.upHint">Each upload is saved as a snapshot for this term, so you can see trends. Uploading the same term again replaces it.</span>
       </div>
       <div id="uploadView">
         <div class="drop-zone" id="dropZone">
@@ -559,7 +556,7 @@
       <div class="success-state" id="successView" hidden>
         <div class="check"><svg class="i" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></div>
         <h3 data-i18n="succ.t">Ingestion complete</h3><p id="successText"></p>
-        <div class="actions" style="justify-content:center"><button class="btn btn-primary" id="againBtn" data-i18n="btn.another">Choose another file</button><button class="btn btn-ghost" id="toInsights">View insights</button></div>
+        <div class="actions" style="justify-content:center"><button class="btn btn-primary" id="againBtn" data-i18n="btn.another">Choose another file</button><button class="btn btn-ghost" id="toInsights" data-i18n="x.viewIns">View insights</button></div>
       </div>
     </div>
     <div class="panel wide" id="insightsPanel" hidden></div>
@@ -571,15 +568,15 @@
 <!-- Privacy, terms, security, your data -->
 <div class="modal-overlay" id="legalModal" role="dialog" aria-modal="true" aria-labelledby="legalTitle" aria-hidden="true">
   <div class="modal" style="max-width:680px">
-    <h2 id="legalTitle" style="margin-bottom:12px">Trust centre</h2>
+    <h2 id="legalTitle" style="margin-bottom:12px" data-i18n="x.trust">Trust centre</h2>
     <div class="tabs legal-tabs" role="tablist" id="legalTabs">
-      <button class="tab" role="tab" data-legal="privacy" aria-selected="true">Privacy</button>
-      <button class="tab" role="tab" data-legal="terms" aria-selected="false">Terms</button>
-      <button class="tab" role="tab" data-legal="security" aria-selected="false">Security</button>
-      <button class="tab" role="tab" data-legal="data" aria-selected="false">Your data</button>
+      <button class="tab" role="tab" data-legal="privacy" aria-selected="true" data-i18n="x.fPrivacy">Privacy</button>
+      <button class="tab" role="tab" data-legal="terms" aria-selected="false" data-i18n="x.fTerms">Terms</button>
+      <button class="tab" role="tab" data-legal="security" aria-selected="false" data-i18n="x.fSecurity">Security</button>
+      <button class="tab" role="tab" data-legal="data" aria-selected="false" data-i18n="x.fData">Your data</button>
     </div>
     <div id="legalBody" class="legal-body" tabindex="0"></div>
-    <button class="cancel" id="legalClose" type="button">Close</button>
+    <button class="cancel" id="legalClose" type="button" data-i18n="close">Close</button>
   </div>
 </div>
 
@@ -602,8 +599,8 @@
     <button class="cancel" id="cancelLogin" data-i18n="login.cancel">Cancel</button>
 
     <div style="margin-top: 20px; border-top: 1px solid var(--border); padding-top: 20px;">
-      <p style="font-size: 13px; color: var(--muted); margin: 0 0 8px;">Don't have a token?</p>
-      <button class="btn btn-ghost" style="width: 100%;" onclick="openRegister()">Register Your School</button>
+      <p style="font-size: 13px; color: var(--muted); margin: 0 0 8px;" data-i18n="x.noToken">Don't have a token?</p>
+      <button class="btn btn-ghost" style="width: 100%;" onclick="openRegister()" data-i18n="x.regYour">Register Your School</button>
     </div>
   </div>
 </div>
@@ -613,8 +610,8 @@
   <div class="modal">
     <div id="regFormView">
       <div class="lock" style="background: var(--primary);"><svg class="i" viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg></div>
-      <h2>Register School</h2>
-      <p class="sub">Create an account to generate your secure access token.</p>
+      <h2 data-i18n="x.regTitle">Register School</h2>
+      <p class="sub" data-i18n="x.regSub">Create an account to generate your secure access token.</p>
       <div class="srv" data-srv hidden role="status"></div>
       <div class="field">
         <input type="text" id="schoolNameInput" placeholder="e.g. Galeshewe High School" autocomplete="off" maxlength="120" style="padding: 14px 16px;">
@@ -623,54 +620,39 @@
       <div class="field" style="margin-bottom: 6px;">
         <input type="email" id="regEmailInput" placeholder="Email address (optional)" autocomplete="email" spellcheck="false" maxlength="254" style="padding: 14px 16px;">
       </div>
-      <p class="hint">Add an email and we'll send your token there. You can also use it later if you lose the token.</p>
-      <button class="btn btn-primary" id="registerBtn">Generate Token</button>
-      <button class="cancel" onclick="closeRegister()">Cancel</button>
+      <p class="hint" data-i18n="x.regHint">Add an email and we'll send your token there. You can also use it later if you lose the token.</p>
+      <button class="btn btn-primary" id="registerBtn" data-i18n="x.gen">Generate Token</button>
+      <button class="cancel" onclick="closeRegister()" data-i18n="login.cancel">Cancel</button>
     </div>
     
     <div id="regSuccessView" hidden>
       <div class="lock" style="background: var(--ok);"><svg class="i" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></div>
-      <h2>Registration Complete</h2>
+      <h2 data-i18n="x.regDone">Registration Complete</h2>
       <p class="reg-school" id="regSchoolName"></p>
-      <p class="sub" style="margin-bottom: 0;">Please save your School Token below. You will need it to log in.</p>
+      <p class="sub" style="margin-bottom: 0;" data-i18n="x.saveTok">Please save your School Token below. You will need it to log in.</p>
       <div class="token-display" style="background: var(--ok-bg); border: 1px solid var(--ok); color: var(--ok); padding: 14px; border-radius: 12px; font-family: monospace; font-size: 16px; font-weight: bold; margin: 16px 0; word-break: break-all;" id="newTokenDisplay"></div>
       <div class="reg-status" id="regEmailStatus" hidden></div>
       <div class="btn-row">
-        <button class="btn btn-ghost" id="copyTokenBtn" type="button">Copy token</button>
-        <button class="btn btn-ghost" id="regResendBtn" type="button" hidden>Email it again</button>
+        <button class="btn btn-ghost" id="copyTokenBtn" type="button" data-i18n="x.copy">Copy token</button>
+        <button class="btn btn-ghost" id="regResendBtn" type="button" hidden data-i18n="x.again">Email it again</button>
       </div>
-      <button class="btn btn-primary" onclick="proceedToLogin()">Proceed to Login</button>
+      <button class="btn btn-primary" onclick="proceedToLogin()" data-i18n="x.proceed">Proceed to Login</button>
     </div>
   </div>
 </div>
 
-<!-- Shortcuts -->
-<div class="modal-overlay" id="keysModal" role="dialog" aria-modal="true" aria-labelledby="keysTitle" aria-hidden="true">
-  <div class="modal">
-    <h2 id="keysTitle" data-i18n="sc.t">Keyboard shortcuts</h2><p class="sub">&nbsp;</p>
-    <div class="keys-grid">
-      <kbd>U</kbd><span data-i18n="sc.upload">Choose a file</span>
-      <kbd>R</kbd><span data-i18n="sc.reset">Start over</span>
-      <kbd>H</kbd><span data-i18n="sc.hist">Open history</span>
-      <kbd>T</kbd><span data-i18n="sc.theme">Toggle theme</span>
-      <kbd>?</kbd><span data-i18n="sc.help">Show this help</span>
-      <kbd>Esc</kbd><span data-i18n="sc.esc">Close dialogs</span>
-    </div>
-    <button class="cancel" id="closeKeys" data-i18n="close">Close</button>
-  </div>
-</div>
 
 <!-- History -->
 <div class="modal-overlay" id="ivModal" role="dialog" aria-modal="true" aria-labelledby="ivModalTitle" aria-hidden="true">
   <div class="modal left">
-    <h2 id="ivModalTitle">New intervention</h2><p class="sub" id="ivModalSub">Record the support you are giving a learner so you can track whether it works.</p>
-    <div class="field"><label class="lb" for="ivId">Learner ID number</label><input class="plain" id="ivId" inputmode="numeric" maxlength="13" autocomplete="off"></div>
-    <div class="field"><label class="lb" for="ivTitle">What will be done</label><input class="plain" id="ivTitle" maxlength="120" autocomplete="off"></div>
-    <div class="field"><label class="lb" for="ivCat">Category</label><select id="ivCat"><option>Academic</option><option>Attendance</option><option>Wellbeing</option><option>Referral</option><option>Other</option></select></div>
-    <div class="field"><label class="lb" for="ivNotes">Notes (optional)</label><textarea id="ivNotes" maxlength="1000"></textarea></div>
-    <div class="field"><label class="lb" for="ivDue">Due date (optional)</label><input class="plain" type="date" id="ivDue"></div>
-    <p class="mini-note">Do not put sensitive personal details in notes. Anyone with your school token can read them.</p>
-    <div class="btn-row"><button class="btn btn-ghost" id="ivCancel" type="button">Cancel</button><button class="btn btn-primary" id="ivSave" type="button">Save intervention</button></div>
+    <h2 id="ivModalTitle" data-i18n="x.ivNew">New intervention</h2><p class="sub" id="ivModalSub" data-i18n="x.ivSub">Record the support you are giving a learner so you can track whether it works.</p>
+    <div class="field"><label class="lb" for="ivId" data-i18n="x.ivId">Learner ID number</label><input class="plain" id="ivId" inputmode="numeric" maxlength="13" autocomplete="off"></div>
+    <div class="field"><label class="lb" for="ivTitle" data-i18n="x.ivWhat">What will be done</label><input class="plain" id="ivTitle" maxlength="120" autocomplete="off"></div>
+    <div class="field"><label class="lb" for="ivCat" data-i18n="x.ivCat">Category</label><select id="ivCat"><option>Academic</option><option>Attendance</option><option>Wellbeing</option><option>Referral</option><option>Other</option></select></div>
+    <div class="field"><label class="lb" for="ivNotes" data-i18n="x.ivNotes">Notes (optional)</label><textarea id="ivNotes" maxlength="1000"></textarea></div>
+    <div class="field"><label class="lb" for="ivDue" data-i18n="x.ivDue">Due date (optional)</label><input class="plain" type="date" id="ivDue"></div>
+    <p class="mini-note" data-i18n="x.ivWarn">Do not put sensitive personal details in notes. Anyone with your school token can read them.</p>
+    <div class="btn-row"><button class="btn btn-ghost" id="ivCancel" type="button" data-i18n="login.cancel">Cancel</button><button class="btn btn-primary" id="ivSave" type="button" data-i18n="x.ivSave">Save intervention</button></div>
   </div>
 </div>
 <div class="modal-overlay" id="profileModal" role="dialog" aria-modal="true" aria-labelledby="profileTitle" aria-hidden="true">
@@ -705,7 +687,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
    ===================================================================== */
 const I18N = {
 en: {
-"nav.access":"Access Portal","nav.logout":"Log out","nav.history":"History","nav.install":"Install","nav.theme":"Toggle theme","nav.keys":"Keyboard shortcuts","nav.lang":"Language",
+"nav.access":"Access Portal","nav.logout":"Log out","nav.history":"History","nav.install":"Install","nav.theme":"Toggle theme","nav.lang":"Language",
 "hero.badge":"Built for SA-SAMS schools","hero.h1":"Validate SA-SAMS in <span class='grad-text'>seconds</span>, not days.",
 "hero.lead":"Upload your export to instantly catch missing IDs, anomalies and errors before submitting to the DDD dashboard.","hero.cta":"Start Pre-Flight Validation","hero.how":"How it works",
 "f1.t":"Instant Validation","f1.p":"No more waiting 72 hours for DDD syncs. Know exactly what is wrong with your data immediately.",
@@ -737,14 +719,58 @@ en: {
 "succ.t":"Ingestion complete","succ.p":"Records ingested: {n}",
 "login.t":"School Login","login.sub":"Enter your school token to open the workspace.","login.forgot":"Forgot your token?","login.forgotEmail":"Registered email address","login.sendToken":"Email me my token","login.checking":"Checking…","toast.reconnect":"Signing you back in…","login.school":"School ID","login.token":"School token","login.remember":"Keep me signed in on this tab","login.btn":"Login to Workspace","login.cancel":"Cancel",
 "hist.t":"History","hist.clear":"Clear","hist.empty":"No validations yet for this school.","hist.committed":"Committed","hist.dl":"Download report","hist.sum":"Valid: {valid} · Errors: {err}",
-"sc.t":"Keyboard shortcuts","sc.upload":"Choose a file","sc.reset":"Start over","sc.hist":"Open history","sc.theme":"Toggle theme","sc.help":"Show this help","sc.esc":"Close dialogs","close":"Close",
+"close":"Close",
 "toast.csv":"Please upload a .csv file.","toast.big":"That file is too large (5 MB max).","toast.empty":"That file has no data rows.","toast.token":"Please enter a valid API token.",
 "toast.school":"Please enter a valid School ID (letters, numbers, dots, dashes).","toast.invalid":"Invalid token. Please log in again.",
 "toast.api":"Could not reach the API. It may be waking up from sleep, so give it a moment and try again.","toast.ingested":"Records ingested successfully.","toast.commitfail":"Failed to ingest: {msg}","toast.cleared":"History cleared.",
-"pdf.t":"Validation summary","pdf.school":"School","pdf.file":"File","pdf.date":"Date","pdf.gen":"Generated by The Data Wrangler. ID numbers are masked in this report."
+"pdf.t":"Validation summary","pdf.school":"School","pdf.file":"File","pdf.date":"Date","pdf.gen":"Generated by The Data Wrangler. ID numbers are masked in this report.",
+"x.token":"New token",
+"x.demo":"See a live demo",
+"x.fPrivacy":"Privacy",
+"x.fTerms":"Terms",
+"x.fSecurity":"Security",
+"x.fData":"Your data",
+"x.tabUpload":"Upload & validate",
+"x.tabIns":"Insights",
+"x.tabIv":"Interventions",
+"x.viewIns":"View insights",
+"x.trust":"Trust centre",
+"x.noToken":"Don't have a token?",
+"x.regYour":"Register Your School",
+"x.regTitle":"Register School",
+"x.regSub":"Create an account to generate your secure access token.",
+"x.regHint":"Add an email and we'll send your token there. You can also use it later if you lose the token.",
+"x.gen":"Generate Token",
+"x.regDone":"Registration Complete",
+"x.saveTok":"Please save your School Token below. You will need it to log in.",
+"x.copy":"Copy token",
+"x.again":"Email it again",
+"x.proceed":"Proceed to Login",
+"x.demoText":"Live demo with 34 fictional learners across three terms. Nothing here is real or saved.",
+"x.demoReg":"Register your school",
+"x.demoExit":"Exit demo",
+"x.upHint":"Each upload is saved as a snapshot for this term, so you can see trends. Uploading the same term again replaces it.",
+"x.ivNew":"New intervention",
+"x.ivSub":"Record the support you are giving a learner so you can track whether it works.",
+"x.ivId":"Learner ID number",
+"x.ivWhat":"What will be done",
+"x.ivCat":"Category",
+"x.ivNotes":"Notes (optional)",
+"x.ivDue":"Due date (optional)",
+"x.ivWarn":"Do not put sensitive personal details in notes. Anyone with your school token can read them.",
+"x.ivSave":"Save intervention",
+"st.critical":"Failing and absent",
+"st.chronic_failing":"Chronically failing",
+"st.chronic_absent":"Chronically absent",
+"st.new_concern":"New concern",
+"st.declining":"Declining",
+"st.watch":"Watch",
+"st.on_track":"On track",
+"st.improving":"Improving",
+"st.early_warning":"Early warning"
 },
 af: {
-"nav.access":"Toegangsportaal","nav.logout":"Teken uit","nav.history":"Geskiedenis","nav.install":"Installeer","nav.theme":"Wissel tema","nav.keys":"Sleutelbordkortpaaie","nav.lang":"Taal",
+"nav.access":"Toegangsportaal","nav.logout":"Teken uit","nav.history":"Geskiedenis","nav.install":"Installeer","nav.theme":"Wissel tema","nav.lang":"Taal",
 "hero.badge":"Gebou vir SA-SAMS-skole","hero.h1":"Valideer SA-SAMS in <span class='grad-text'>sekondes</span>, nie dae nie.",
 "hero.lead":"Laai jou uitvoer op om ontbrekende ID's, afwykings en foute dadelik te vind voordat jy dit na die DDD-paneelbord stuur.","hero.cta":"Begin vooraf-validering","hero.how":"Hoe dit werk",
 "f1.t":"Onmiddellike validering","f1.p":"Moenie meer 72 uur vir DDD-sinkronisering wag nie. Weet dadelik presies wat met jou data fout is.",
@@ -776,14 +802,63 @@ af: {
 "succ.t":"Opname voltooi","succ.p":"Rekords opgeneem: {n}",
 "login.t":"Skoolaanmelding","login.sub":"Voer jou skooltoken in om die werkruimte oop te maak.","login.school":"Skool-ID","login.token":"Skooltoken","login.remember":"Hou my aangemeld op hierdie oortjie","login.btn":"Meld aan by werkruimte","login.cancel":"Kanselleer",
 "hist.t":"Geskiedenis","hist.clear":"Maak skoon","hist.empty":"Nog geen valideringe vir hierdie skool nie.","hist.committed":"Gestoor","hist.dl":"Laai verslag af","hist.sum":"Geldig: {valid} · Foute: {err}",
-"sc.t":"Sleutelbordkortpaaie","sc.upload":"Kies 'n lêer","sc.reset":"Begin oor","sc.hist":"Maak geskiedenis oop","sc.theme":"Wissel tema","sc.help":"Wys hierdie hulp","sc.esc":"Maak dialoë toe","close":"Maak toe",
+"close":"Maak toe",
 "toast.csv":"Laai asseblief 'n .csv-lêer op.","toast.big":"Daardie lêer is te groot (maks. 5 MB).","toast.empty":"Daardie lêer het geen datarye nie.","toast.token":"Voer asseblief 'n geldige API-token in.",
 "toast.school":"Voer asseblief 'n geldige skool-ID in (letters, syfers, kolletjies, koppeltekens).","toast.invalid":"Ongeldige token. Meld asseblief weer aan.",
 "toast.api":"Kon nie die API bereik nie. Dit mag besig wees om wakker te word; gee dit 'n oomblik en probeer weer.","toast.ingested":"Rekords suksesvol opgeneem.","toast.commitfail":"Opname het misluk: {msg}","toast.cleared":"Geskiedenis uitgevee.",
-"pdf.t":"Valideringsopsomming","pdf.school":"Skool","pdf.file":"Lêer","pdf.date":"Datum","pdf.gen":"Gegenereer deur The Data Wrangler. ID-nommers is in hierdie verslag gemasker."
+"pdf.t":"Valideringsopsomming","pdf.school":"Skool","pdf.file":"Lêer","pdf.date":"Datum","pdf.gen":"Gegenereer deur The Data Wrangler. ID-nommers is in hierdie verslag gemasker.",
+"login.forgot":"Token vergeet?",
+"login.forgotEmail":"Geregistreerde e-posadres",
+"login.sendToken":"E-pos my token aan my",
+"login.checking":"Kyk tans…",
+"toast.reconnect":"Teken jou weer in…",
+"x.token":"Nuwe token",
+"x.demo":"Sien 'n lewendige demo",
+"x.fPrivacy":"Privaatheid",
+"x.fTerms":"Voorwaardes",
+"x.fSecurity":"Sekuriteit",
+"x.fData":"Jou data",
+"x.tabUpload":"Laai op en valideer",
+"x.tabIns":"Insigte",
+"x.tabIv":"Ingrypings",
+"x.viewIns":"Bekyk insigte",
+"x.trust":"Vertrouesentrum",
+"x.noToken":"Het jy nie 'n token nie?",
+"x.regYour":"Registreer jou skool",
+"x.regTitle":"Registreer skool",
+"x.regSub":"Skep 'n rekening om jou veilige toegangstoken te genereer.",
+"x.regHint":"Voeg 'n e-pos by en ons stuur jou token soontoe. Jy kan dit later ook gebruik as jy die token verloor.",
+"x.gen":"Genereer token",
+"x.regDone":"Registrasie voltooi",
+"x.saveTok":"Stoor asseblief jou skooltoken hieronder. Jy sal dit nodig hê om aan te teken.",
+"x.copy":"Kopieer token",
+"x.again":"E-pos dit weer",
+"x.proceed":"Gaan voort na aanmelding",
+"x.demoText":"Lewendige demo met 34 denkbeeldige leerders oor drie kwartale. Niks hier is eg of gestoor nie.",
+"x.demoReg":"Registreer jou skool",
+"x.demoExit":"Verlaat demo",
+"x.upHint":"Elke oplaai word as 'n momentopname vir hierdie kwartaal gestoor, sodat jy tendense kan sien. As jy dieselfde kwartaal weer oplaai, vervang dit die vorige een.",
+"x.ivNew":"Nuwe ingryping",
+"x.ivSub":"Teken die ondersteuning aan wat jy 'n leerder gee sodat jy kan nagaan of dit werk.",
+"x.ivId":"Leerder se ID-nommer",
+"x.ivWhat":"Wat gedoen sal word",
+"x.ivCat":"Kategorie",
+"x.ivNotes":"Aantekeninge (opsioneel)",
+"x.ivDue":"Sperdatum (opsioneel)",
+"x.ivWarn":"Moenie sensitiewe persoonlike besonderhede in aantekeninge sit nie. Enigiemand met jou skooltoken kan dit lees.",
+"x.ivSave":"Stoor ingryping",
+"st.critical":"Druip en afwesig",
+"st.chronic_failing":"Voortdurend druip",
+"st.chronic_absent":"Voortdurend afwesig",
+"st.new_concern":"Nuwe kommer",
+"st.declining":"Agteruitgaande",
+"st.watch":"Hou dop",
+"st.on_track":"Op koers",
+"st.improving":"Verbeter",
+"st.early_warning":"Vroeë waarskuwing"
 },
 zu: {
-"nav.access":"Ingosi yokungena","nav.logout":"Phuma","nav.history":"Umlando","nav.install":"Faka","nav.theme":"Shintsha itimu","nav.keys":"Izinqamuleli zekhibhodi","nav.lang":"Ulimi",
+"nav.access":"Ingosi yokungena","nav.logout":"Phuma","nav.history":"Umlando","nav.install":"Faka","nav.theme":"Shintsha itimu","nav.lang":"Ulimi",
 "hero.badge":"Yakhelwe izikole ze-SA-SAMS","hero.h1":"Qinisekisa i-SA-SAMS ngama-<span class='grad-text'>sekhondi</span>, hhayi ngezinsuku.",
 "hero.lead":"Layisha ifayela lakho ukuze uthole ama-ID alahlekile namaphutha ngokushesha ngaphambi kokuthumela ku-DDD dashboard.","hero.cta":"Qala ukuqinisekisa","hero.how":"Isebenza kanjani",
 "f1.t":"Ukuqinisekisa ngokushesha","f1.p":"Awusadingi ukulinda amahora angu-72 ukuvumelanisa kwe-DDD. Yazi ngokushesha ukuthi yini engalungile kudatha yakho.",
@@ -815,14 +890,63 @@ zu: {
 "succ.t":"Ukugcina kuphelele","succ.p":"Amarekhodi agciniwe: {n}",
 "login.t":"Ukungena kwesikole","login.sub":"Faka ithokheni yesikole sakho ukuze uvule indawo yokusebenza.","login.school":"I-ID yesikole","login.token":"Ithokheni yesikole","login.remember":"Ngigcine ngingenile kule thebhu","login.btn":"Ngena endaweni yokusebenza","login.cancel":"Khansela",
 "hist.t":"Umlando","hist.clear":"Sula","hist.empty":"Akukabikho ukuqinisekiswa kwalesi sikole.","hist.committed":"Kugciniwe","hist.dl":"Landa umbiko","hist.sum":"Kulungile: {valid} · Amaphutha: {err}",
-"sc.t":"Izinqamuleli zekhibhodi","sc.upload":"Khetha ifayela","sc.reset":"Qala phansi","sc.hist":"Vula umlando","sc.theme":"Shintsha itimu","sc.help":"Bonisa lolu sizo","sc.esc":"Vala amawindi","close":"Vala",
+"close":"Vala",
 "toast.csv":"Sicela ulayishe ifayela le-.csv.","toast.big":"Ifayela lilikhulu kakhulu (5 MB ubukhulu).","toast.empty":"Ifayela alinayo imigqa yedatha.","toast.token":"Sicela ufake ithokheni ye-API evumelekile.",
 "toast.school":"Sicela ufake i-ID yesikole evumelekile (izinhlamvu, izinombolo, amachashazi, imitshezo).","toast.invalid":"Ithokheni ayivumelekile. Sicela ungene futhi.",
 "toast.api":"Ayikwazanga ukufinyelela i-API. Kungenzeka ivuka ebuthongweni, linda isikhashana bese uzama futhi.","toast.ingested":"Amarekhodi agciniwe ngempumelelo.","toast.commitfail":"Ukugcina kwehlulekile: {msg}","toast.cleared":"Umlando usuliwe.",
-"pdf.t":"Isifinyezo sokuqinisekisa","pdf.school":"Isikole","pdf.file":"Ifayela","pdf.date":"Usuku","pdf.gen":"Yenziwe yi-The Data Wrangler. Izinombolo ze-ID zifihliwe kulo mbiko."
+"pdf.t":"Isifinyezo sokuqinisekisa","pdf.school":"Isikole","pdf.file":"Ifayela","pdf.date":"Usuku","pdf.gen":"Yenziwe yi-The Data Wrangler. Izinombolo ze-ID zifihliwe kulo mbiko.",
+"login.forgot":"Ukhohlwe ithokheni yakho?",
+"login.forgotEmail":"Ikheli le-imeyili elibhalisiwe",
+"login.sendToken":"Ngithumelele ithokheni yami nge-imeyili",
+"login.checking":"Iyahlola…",
+"toast.reconnect":"Siyakungenisa futhi…",
+"x.token":"Ithokheni entsha",
+"x.demo":"Bona idemo bukhoma",
+"x.fPrivacy":"Ubumfihlo",
+"x.fTerms":"Imigomo",
+"x.fSecurity":"Ukuphepha",
+"x.fData":"Idatha yakho",
+"x.tabUpload":"Layisha futhi uqinisekise",
+"x.tabIns":"Ulwazi olujulile",
+"x.tabIv":"Ukungenelela",
+"x.viewIns":"Buka ulwazi olujulile",
+"x.trust":"Isikhungo sokwethembeka",
+"x.noToken":"Awunayo ithokheni?",
+"x.regYour":"Bhalisa isikole sakho",
+"x.regTitle":"Bhalisa isikole",
+"x.regSub":"Dala i-akhawunti ukuze uthole ithokheni yakho yokufinyelela evikelekile.",
+"x.regHint":"Faka i-imeyili sizothumela ithokheni yakho lapho. Ungayisebenzisa futhi uma ulahlekelwa yithokheni.",
+"x.gen":"Dala ithokheni",
+"x.regDone":"Ukubhalisa kuqediwe",
+"x.saveTok":"Sicela ulondoloze ithokheni yesikole sakho ngezansi. Uzoyidinga ukuze ungene.",
+"x.copy":"Kopisha ithokheni",
+"x.again":"Yithumele futhi nge-imeyili",
+"x.proceed":"Qhubekela ekungeneni",
+"x.demoText":"Idemo bukhoma enabafundi abangu-34 abayinganekwane emathemini amathathu. Akukho okwangempela noma okulondoloziwe lapha.",
+"x.demoReg":"Bhalisa isikole sakho",
+"x.demoExit":"Phuma kudemo",
+"x.upHint":"Ukulayisha ngakunye kulondolozwa njengesithombe sale themu, ukuze ubone izinkambo. Ukulayisha ithemu elifanayo kuphinde kuthathe indawo.",
+"x.ivNew":"Ukungenelela okusha",
+"x.ivSub":"Rekhoda ukwesekwa oyinikeza umfundi ukuze ubheke ukuthi kuyasebenza yini.",
+"x.ivId":"Inombolo kamazisi yomfundi",
+"x.ivWhat":"Okuzokwenziwa",
+"x.ivCat":"Isigaba",
+"x.ivNotes":"Amanothi (ngokukhetha)",
+"x.ivDue":"Usuku lokuphela (ngokukhetha)",
+"x.ivWarn":"Ungafaki imininingwane ebucayi yomuntu emanothini. Noma ubani onethokheni yesikole sakho angawafunda.",
+"x.ivSave":"Londoloza ukungenelela",
+"st.critical":"Ayehluleka futhi engekho",
+"st.chronic_failing":"Ehluleka njalo",
+"st.chronic_absent":"Engekho njalo",
+"st.new_concern":"Ukukhathazeka okusha",
+"st.declining":"Ehlehla",
+"st.watch":"Qaphela",
+"st.on_track":"Usendleleni",
+"st.improving":"Ukhula",
+"st.early_warning":"Isixwayiso sakuqala"
 },
 tn: {
-"nav.access":"Tsena mo portal","nav.logout":"Tswa","nav.history":"Hisitori","nav.install":"Kenya","nav.theme":"Fetola thimi","nav.keys":"Dilotlhaelo tsa keyboard","nav.lang":"Puo",
+"nav.access":"Tsena mo portal","nav.logout":"Tswa","nav.history":"Hisitori","nav.install":"Kenya","nav.theme":"Fetola thimi","nav.lang":"Puo",
 "hero.badge":"E agetswe dikolo tsa SA-SAMS","hero.h1":"Tlhomamisa SA-SAMS mo <span class='grad-text'>metsotsong</span>, e seng mo malatsing.",
 "hero.lead":"Tsenya faele ya gago gore o bone ID tse di tlhokegang le diphoso ka bonako pele o romela mo DDD dashboard.","hero.cta":"Simolola go tlhomamisa","hero.how":"E dira jang",
 "f1.t":"Tlhomamiso ka bonako","f1.p":"Ga o tlhole o tlhoka go leta diura di le 72 gore DDD e dumalane. Itse ka bonako gore ke eng se se sa siamang mo datheng ya gago.",
@@ -854,11 +978,60 @@ tn: {
 "succ.t":"Go boloka go felela","succ.p":"Direkoto tse di bolokilweng: {n}",
 "login.t":"Go tsena ga sekolo","login.sub":"Tsenya token ya sekolo sa gago go bula felo fa o dirang teng.","login.school":"ID ya sekolo","login.token":"Token ya sekolo","login.remember":"Nthomamise ke tsene mo tab eno","login.btn":"Tsena mo felong fa o dirang teng","login.cancel":"Khansela",
 "hist.t":"Hisitori","hist.clear":"Phimola","hist.empty":"Ga go ise go nne le ditlhomamiso tsa sekolo seno.","hist.committed":"E bolokilwe","hist.dl":"Tsaya pego","hist.sum":"Go siame: {valid} · Diphoso: {err}",
-"sc.t":"Dilotlhaelo tsa keyboard","sc.upload":"Tlhopha faele","sc.reset":"Simolola gape","sc.hist":"Bula hisitori","sc.theme":"Fetola thimi","sc.help":"Bontsha thuso eno","sc.esc":"Tswala difensetere","close":"Tswala",
+"close":"Tswala",
 "toast.csv":"Tsweetswee tsenya faele ya .csv.","toast.big":"Faele eo e kgolo thata (5 MB e kgolo go gaisa).","toast.empty":"Faele eo ga e na methalo ya data.","toast.token":"Tsweetswee tsenya token ya API e e siameng.",
 "toast.school":"Tsweetswee tsenya ID ya sekolo e e siameng (ditlhaka, dinomoro, ditshwantsho, dikgoba).","toast.invalid":"Token ga e siame. Tsweetswee tsena gape.",
 "toast.api":"Ga e a kgona go fitlhelela API. E ka nna e tsogile mo boroko, leta nakwana mme o leke gape.","toast.ingested":"Direkoto di bolokilwe ka katlego.","toast.commitfail":"Go boloka go paletswe: {msg}","toast.cleared":"Hisitori e phimotswe.",
-"pdf.t":"Kakaretso ya tlhomamiso","pdf.school":"Sekolo","pdf.file":"Faele","pdf.date":"Letlha","pdf.gen":"E dirilwe ke The Data Wrangler. Dinomoro tsa ID di khutsitswe mo pegong eno."
+"pdf.t":"Kakaretso ya tlhomamiso","pdf.school":"Sekolo","pdf.file":"Faele","pdf.date":"Letlha","pdf.gen":"E dirilwe ke The Data Wrangler. Dinomoro tsa ID di khutsitswe mo pegong eno.",
+"login.forgot":"O lebetse tokene ya gago?",
+"login.forgotEmail":"Aterese ya imeile e kwadisitsweng",
+"login.sendToken":"Nthomele tokene ya me ka imeile",
+"login.checking":"E a tlhatlhoba…",
+"toast.reconnect":"Re go tsenya gape…",
+"x.token":"Tokene e ntšha",
+"x.demo":"Bona demo e e tshelang",
+"x.fPrivacy":"Poraefete",
+"x.fTerms":"Melao",
+"x.fSecurity":"Tshireletso",
+"x.fData":"Data ya gago",
+"x.tabUpload":"Tsenya le go tlhomamisa",
+"x.tabIns":"Ditshedimosetso",
+"x.tabIv":"Dithuso",
+"x.viewIns":"Bona ditshedimosetso",
+"x.trust":"Setlhopha sa tshepo",
+"x.noToken":"Ga o na tokene?",
+"x.regYour":"Kwadisa sekolo sa gago",
+"x.regTitle":"Kwadisa sekolo",
+"x.regSub":"Bopa akhaonto go tlhama tokene ya gago e e sireletsegileng ya go tsena.",
+"x.regHint":"Tsenya imeile mme re tla go romela tokene teng. O ka e dirisa gape fa o latlhegelwa ke tokene.",
+"x.gen":"Tlhama tokene",
+"x.regDone":"Kwadiso e feditswe",
+"x.saveTok":"Tsweetswee boloka tokene ya sekolo ya gago fa tlase. O tla e tlhoka go tsena.",
+"x.copy":"Kopolola tokene",
+"x.again":"E romele gape ka imeile",
+"x.proceed":"Tswelela go tsena",
+"x.demoText":"Demo e e tshelang e e nang le baithuti ba le 34 ba ba akanyeditsweng mo dikotareng tse tharo. Ga go sepe se se tlhokomelwang mo.",
+"x.demoReg":"Kwadisa sekolo sa gago",
+"x.demoExit":"Tswa mo demong",
+"x.upHint":"Go tsenya nngwe le nngwe go bolokiwa jaaka setshwantsho sa kotara eno, gore o bone ditsela. Go tsenya kotara e e tshwanang gape go e emisa.",
+"x.ivNew":"Thuso e ntšha",
+"x.ivSub":"Kwala thuso e o e naya moithuti gore o bone fa e dira.",
+"x.ivId":"Nomore ya ID ya moithuti",
+"x.ivWhat":"Se se tla dirwang",
+"x.ivCat":"Setlhopha",
+"x.ivNotes":"Dintlha (ga di patelesege)",
+"x.ivDue":"Letlha la bofelo (ga le patelesege)",
+"x.ivWarn":"O se ka wa tsenya dintlha tsa botlhokwa tsa motho mo dintlheng. Mongwe le mongwe yo o nang le tokene ya sekolo ya gago a ka di bala.",
+"x.ivSave":"Boloka thuso",
+"st.critical":"O senyegelwa le go ba siyo",
+"st.chronic_failing":"O palelwa ka metlha",
+"st.chronic_absent":"O seyo ka metlha",
+"st.new_concern":"Matshwenyego a masha",
+"st.declining":"O ntse a wela",
+"st.watch":"Tlhokomela",
+"st.on_track":"O mo tseleng",
+"st.improving":"O a tokafala",
+"st.early_warning":"Tsa tlhagiso ya ntlha"
 }
 };
 const LOCALES = { en: "en-ZA", af: "af-ZA", zu: "zu-ZA", tn: "tn-ZA" };
@@ -1010,7 +1183,7 @@ function applyI18n() {
    ===================================================================== */
 const $ = id => document.getElementById(id);
 const state = { school: '', token: '', file: null, parsed: null, local: null, server: null, tab: 'summary', onlyIssues: false, issueFilter: 'all', view: 'upload', histId: null };
-const landingPage = $('landingPage'), appWorkspace = $('appWorkspace'), loginModal = $('loginModal'), keysModal = $('keysModal'), drawer = $('drawer'), scrim = $('scrim');
+const landingPage = $('landingPage'), appWorkspace = $('appWorkspace'), loginModal = $('loginModal'), drawer = $('drawer'), scrim = $('scrim');
 const fileInput = $('fileInput'), dropZone = $('dropZone'), uploadView = $('uploadView'), fileChip = $('fileChip'), loaderWrap = $('loaderWrap'), resultBox = $('resultBox'), successView = $('successView');
 const REDUCE = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const fmtSize = b => b < 1024 ? b + ' B' : b < 1048576 ? (b / 1024).toFixed(1) + ' KB' : (b / 1048576).toFixed(2) + ' MB';
@@ -1199,7 +1372,7 @@ function showRegSuccess(data, email) {
   if (email) {
     st.hidden = false; st.className = 'reg-status ' + (data.emailed ? 'ok' : 'warn');
     st.textContent = data.emailed ? 'We emailed your token to ' + email + '.' : 'We could not email your token just now. Copy it from above, or try emailing it again.';
-    rs.hidden = false; rs.textContent = data.emailed ? 'Email it again' : 'Try emailing again';
+    rs.hidden = false; rs.textContent = data.emailed ? t('x.again') : 'Try emailing again';
   } else { st.hidden = true; rs.hidden = true; }
 }
 
@@ -1208,9 +1381,6 @@ $('navBtn').addEventListener('click', () => { state.token ? logout() : openLogin
 $('schoolChip').addEventListener('click', openLogin);
 $('cancelLogin').addEventListener('click', () => closeOverlay());
 loginModal.addEventListener('click', e => { if (e.target === loginModal) closeOverlay(); });
-keysModal.addEventListener('click', e => { if (e.target === keysModal) closeOverlay(); });
-$('closeKeys').addEventListener('click', () => closeOverlay());
-$('keysBtn').addEventListener('click', () => openOverlay(keysModal));
 $('loginBtn').addEventListener('click', authenticate);
 $('tokenInput').addEventListener('keydown', e => { if (e.key === 'Enter') authenticate(); });
 $('tokenInput').addEventListener('input', () => $('tokenField').classList.remove('invalid'));
@@ -1225,6 +1395,7 @@ $('forgotEmail').addEventListener('keydown', e => { if (e.key === 'Enter') $('se
 $('themeBtn').addEventListener('click', toggleTheme);
 $('langSel').addEventListener('change', e => {
   LANG = e.target.value; LS.set('dw_lang', LANG); applyI18n(); refreshDemo();
+  if (state.token && state.ws === 'insights' && ins.data) { try { renderInsights(); } catch (_) {} }
   if (state.parsed && state.view === 'results') renderResults();
   renderHistory();
 });
@@ -1251,7 +1422,7 @@ $('registerBtn').addEventListener('click', async () => {
   } catch (e) {
     toast('Could not connect to the server.', 'error');
   }
-  btn.disabled = false; btn.textContent = 'Generate Token';
+  btn.disabled = false; btn.textContent = t('x.gen');
 });
 $('regResendBtn').addEventListener('click', () => { if (lastReg && lastReg.email) sendTokenEmail(lastReg.email, $('regResendBtn')); });
 $('copyTokenBtn').addEventListener('click', async () => {
@@ -1916,11 +2087,12 @@ function renderInsights() {
   $('repBtn').onclick = openReport;
   $('insPeriod').onchange = e => { const [y, tm] = e.target.value.split('-').map(Number); ins.period = { year: y, term: tm }; ins.recs = null; ins.showAll = false; ins.data = null; loadInsights(); };
 }
+const stl = (k, fallback) => { const v = t('st.' + k); return v === 'st.' + k ? fallback : v; };
 const ST_TONE = { early_warning: 'warn', critical: 'bad', chronic_failing: 'bad', chronic_absent: 'bad', new_concern: 'warn', declining: 'warn', watch: 'neutral', on_track: 'ok', improving: 'ok' };
 function statusTiles(d) {
   const L = d.learner_status, f = ins.statusFilter || '';
   const ord = L.order.filter(k => k !== 'watch' || L.counts[k]), ew = L.early_warning || 0;
-  const tiles = (ew ? ['early_warning'] : []).concat(ord).map(k => '<button class="st-tile ' + ST_TONE[k] + (f === k ? ' on' : '') + '" data-stfilter="' + k + '"><div class="n">' + (k === 'early_warning' ? ew : L.counts[k]) + '</div><div class="l">' + esc(k === 'early_warning' ? 'Early warning' : L.labels[k]) + '</div></button>').join('');
+  const tiles = (ew ? ['early_warning'] : []).concat(ord).map(k => '<button class="st-tile ' + ST_TONE[k] + (f === k ? ' on' : '') + '" data-stfilter="' + k + '"><div class="n">' + (k === 'early_warning' ? ew : L.counts[k]) + '</div><div class="l">' + esc(stl(k, L.labels[k])) + '</div></button>').join('');
   return '<div class="st-tiles" role="group" aria-label="Learners by status">' + tiles + '</div>';
 }
 function stepsHTML(steps) { return steps.map(x => '<div class="step"><b>' + esc(x.who) + '</b><span>' + esc(x.what) + '</span><span class="w">' + esc(x.when) + '</span></div>').join(''); }
@@ -1936,15 +2108,15 @@ function rosterBlock(d) {
   let list = d.roster.filter(r => (f ? (f === 'early_warning' ? r.early_warning : r.status === f) : (r.early_warning || r.status !== 'on_track') && r.status !== 'improving') && (!g || String(r.grade) === g));
   const shown = ins.showAll ? list : list.slice(0, 25);
   const head = '<div class="p3-head" style="margin-bottom:6px"><div><h4 style="font-size:16px">Learner status</h4><p class="cap" style="margin:0">' +
-    (f ? esc(f === 'early_warning' ? 'Early warning: on course to fail or miss school next term' : d.learner_status.labels[f]) : 'Learners who need attention, worst first') + '. Open a learner to see the evidence and what to do.</p></div>' +
-    '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><select class="sel" id="stFilter" aria-label="Status"><option value="">Needs attention</option>' + (d.learner_status.early_warning ? '<option value="early_warning"' + (f === 'early_warning' ? ' selected' : '') + '>Early warning (' + d.learner_status.early_warning + ')</option>' : '') +
-    d.learner_status.order.map(k => '<option value="' + k + '"' + (f === k ? ' selected' : '') + '>' + esc(d.learner_status.labels[k]) + ' (' + d.learner_status.counts[k] + ')</option>').join('') + '</select>' +
+    (f ? esc(f === 'early_warning' ? 'Early warning: on course to fail or miss school next term' : stl(f, d.learner_status.labels[f])) : 'Learners who need attention, worst first') + '. Open a learner to see the evidence and what to do.</p></div>' +
+    '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><select class="sel" id="stFilter" aria-label="Status"><option value="">Needs attention</option>' + (d.learner_status.early_warning ? '<option value="early_warning"' + (f === 'early_warning' ? ' selected' : '') + '>' + esc(stl('early_warning')) + ' (' + d.learner_status.early_warning + ')</option>' : '') +
+    d.learner_status.order.map(k => '<option value="' + k + '"' + (f === k ? ' selected' : '') + '>' + esc(stl(k, d.learner_status.labels[k])) + ' (' + d.learner_status.counts[k] + ')</option>').join('') + '</select>' +
     '<select class="sel" id="grFilter" aria-label="Grade"><option value="">All grades</option>' + grades.map(x => '<option value="' + x + '"' + (g === String(x) ? ' selected' : '') + '>Grade ' + x + '</option>').join('') + '</select></div></div>';
   if (!list.length) return head + '<p class="good">' + (f || g ? 'No learners match this filter.' : 'No learner needs attention this term.') + '</p>';
   const note = d.learner_status.multi_term ? '' : '<p class="mini-note">Only one term is on record, so “chronic” cannot be judged yet. Upload earlier terms to see patterns across terms.</p>';
   return head + note + shown.map((r, i) =>
     '<details class="lr"' + (i === 0 && ins.openFirst !== false && (r.status === 'critical') ? ' open' : '') + '><summary><div class="who"><b>' + esc(r.name || 'Unnamed learner') + '</b><span class="sub2">Grade ' + esc(r.grade ?? '?') + ' · ' + esc(maskValue(r.id_number)) + '</span></div>' +
-    '<span class="pill ' + ST_TONE[r.status] + '">' + esc(r.label) + '</span>' + (r.early_warning ? '<span class="pill warn">Early warning</span>' : '') + '<span class="sub2">' + pct(r.avg_sba) + ' avg · ' + pct(r.attendance_pct) + ' attendance</span>' +
+    '<span class="pill ' + ST_TONE[r.status] + '">' + esc(stl(r.status, r.label)) + '</span>' + (r.early_warning ? '<span class="pill warn">' + esc(stl('early_warning')) + '</span>' : '') + '<span class="sub2">' + pct(r.avg_sba) + ' avg · ' + pct(r.attendance_pct) + ' attendance</span>' +
     (r.has_active_intervention ? '<span class="pill neutral">In support</span>' : '') + '</summary><div class="body">' +
     '<h5>Why</h5><ul>' + r.evidence.map(e => '<li>' + esc(e) + '</li>').join('') + '</ul>' +
     (r.trail.length > 1 ? '<h5>Term by term</h5><div class="trail">' + r.trail.map(t2 => '<span class="' + (t2.failing ? 'f ' : '') + (t2.absent ? 'a' : '') + '">' + esc(t2.label) + ': ' + pct(t2.avg_sba) + ' · ' + pct(t2.attendance_pct) + '</span>').join('') + '</div>' : '') +
@@ -2075,20 +2247,8 @@ $('toInsights').addEventListener('click', () => setWs('insights'));
 /* =====================================================================
    Boot
    ===================================================================== */
-/* Keyboard shortcuts (listed in the "?" dialog) */
-document.addEventListener('keydown', e => {
-  if (e.key === 'Escape') { closeOverlay(); return; }
-  if (e.ctrlKey || e.metaKey || e.altKey) return;
-  const tag = (e.target.tagName || '').toLowerCase();
-  if (['input', 'select', 'textarea'].includes(tag) || e.target.isContentEditable || activeOverlay) return;
-  if ($('registerModal').classList.contains('open')) return; // never act behind the token screen
-  const k = e.key.toLowerCase();
-  if (e.key === '?') openOverlay(keysModal);
-  else if (k === 't') toggleTheme();
-  else if (k === 'h' && state.token) { renderHistory(); openOverlay(drawer); }
-  else if (k === 'u' && state.token && state.view === 'upload' && state.ws === 'upload') fileInput.click();
-  else if (k === 'r' && state.token && state.view !== 'loading') resetWorkspace();
-});
+/* Escape closes any open dialog */
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeOverlay(); });
 
 applyI18n();
 updateThemeIcon();
@@ -2168,7 +2328,7 @@ $('legalTabs').addEventListener('click', e => { const b = e.target.closest('[dat
 $('legalClose').addEventListener('click', () => closeOverlay());
 $('legalModal').addEventListener('click', e => { if (e.target === $('legalModal')) closeOverlay(); });
 // "Your data" entry point for logged-in users
-(function () { const b = document.createElement('button'); b.className = 'btn btn-ghost btn-sm'; b.id = 'dataBtn'; b.hidden = true; b.textContent = 'Your data'; b.setAttribute('data-legal-open', 'data'); $('rotateBtn').after(b); })();
+(function () { const b = document.createElement('button'); b.className = 'btn btn-ghost btn-sm'; b.id = 'dataBtn'; b.hidden = true; b.setAttribute('data-i18n', 'x.fData'); b.textContent = t('x.fData'); b.setAttribute('data-legal-open', 'data'); $('rotateBtn').after(b); })();
 
 /* ---- read-only live demo (fictional school, no login, no server) ---- */
 const DEMO_MSG = 'This is a read-only demo. Register your school to use this feature.';
@@ -2189,15 +2349,20 @@ async function startDemo() {
     state.demo = true; state.token = 'demo'; state.school = demoData.school_name + ' (demo)';
     enterWorkspace(); document.querySelector('#wsTabs [data-ws="upload"]').hidden = true; $('rotateBtn').hidden = true; $('historyBtn').hidden = true; $('dataBtn').hidden = true; 
     if (!$('demoBar')) { const bar = document.createElement('div'); bar.id = 'demoBar'; bar.className = 'demo-bar';
-      bar.innerHTML = '<span><b>Live demo</b> with 34 fictional learners across three terms. Nothing here is real or saved.</span><button class="btn btn-sm" id="demoReg" type="button">Register your school</button><button class="btn btn-ghost btn-sm" id="demoExit" type="button">Exit demo</button>';
+      bar.innerHTML = '<span data-i18n="x.demoText"></span><button class="btn btn-primary btn-sm" id="demoReg" type="button" data-i18n="x.demoReg"></button><button class="btn btn-ghost btn-sm" id="demoExit" type="button" data-i18n="x.demoExit"></button>';
       appWorkspace.insertBefore(bar, appWorkspace.firstChild);
       $('demoReg').onclick = () => { exitDemo(); $('navBtn').click(); };
       $('demoExit').onclick = exitDemo; }
-    $('demoBar').hidden = false; setWs('insights');
+    applyI18n(); $('demoBar').hidden = false; setWs('insights');
   } catch (e) { state.demo = false; toast(e.message, 'error'); } finally { btn.disabled = false; }
 }
 function exitDemo() { logout(); }
 $('demoBtn').addEventListener('click', startDemo);
+$('logoLink').addEventListener('click', e => {
+  e.preventDefault(); closeOverlay(false);
+  if (state.demo) { exitDemo(); }
+  history.replaceState(null, '', '#home'); window.scrollTo({ top: 0, behavior: REDUCE ? 'auto' : 'smooth' });
+});
 </script>
 </body>
 </html>

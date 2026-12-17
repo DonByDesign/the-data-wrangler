@@ -1,5 +1,13 @@
 # Changelog
 
+## v3.7: Header, translations, dark mode
+- Removed the keyboard-shortcuts icon, dialog and single-key shortcuts (Escape still closes dialogs).
+- Logo is a link to `#home`; inside the demo it also leaves the demo.
+- Dark mode: the demo bar's "Register your school" button was white on white; fixed.
+- Translations: all four languages now have the same 181 keys (5 were missing). Registration, token, intervention, footer, tab, demo-bar and learner-status labels are translated. The Insights body text, school report and the legal pages are still English.
+- Insights re-render when the language changes.
+- New regression checks in `tests/e2e_demo.py`.
+
 ## v3.6: Early warning
 - Learners who pass today but are trending down are projected one term ahead (straight-line trend over the last 2-3 terms, stated confidence, hedged wording). New "Early warning" tile, filter, pill, projection line, first support step, and an action-plan item.
 - Rule-based and explainable; the AI still receives anonymised school totals only.
