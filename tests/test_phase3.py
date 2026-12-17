@@ -43,7 +43,7 @@ def mp(content):
     b = "XBOUND"
     return (f'--{b}\r\nContent-Disposition: form-data; name="file"; filename="x.csv"\r\nContent-Type: text/csv\r\n\r\n'.encode() + content + f"\r\n--{b}--\r\n".encode(), f"multipart/form-data; boundary={b}")
 
-env = dict(os.environ, SUPABASE_URL=f"http://127.0.0.1:{PG_PORT}", SUPABASE_KEY="k", PORT=str(API_PORT),
+env = dict(os.environ, SUPABASE_URL=f"http://127.0.0.1:{PG_PORT}", SUPABASE_KEY="k", REGISTER_PER_IP_PER_HOUR="1000", REGISTER_GLOBAL_PER_HOUR="5000", PORT=str(API_PORT),
            BREVO_API_KEY="test-key", MAIL_FROM="a@b.co", BREVO_API_URL=f"http://127.0.0.1:{PG_PORT}/brevo/v3/smtp/email",
            LLM_URL=os.environ.get("TEST_LLM_URL", f"http://127.0.0.1:{GEM_PORT}"), LLM_API_KEY="sekret", LLM_PER_SCHOOL_PER_HOUR="2")
 fk = subprocess.Popen([sys.executable, os.path.join(SP, "fake_pg.py")])
@@ -95,6 +95,17 @@ try:
     s, d4 = call("POST", "/register", None, body={"school_name": "100%_Odd *Name"}); check("odd characters register once", s == 201, str(d4))
     s, d5 = call("POST", "/register", None, body={"school_name": "100%_odd *name"}); check("odd characters duplicate refused", s == 409, str(d5))
     s, d6 = call("POST", "/register", None, body={"school_name": "School"}); check("name that is only a prefix is allowed", s == 201, str(d6))
+    # -- POPIA data rights: export and erase
+    s, ex = call("GET", "/export", TA); check("export returns this school's data", s == 200 and ex["school"]["school_name"] == "School A" and "learners" in ex and "term_history" in ex, str(ex)[:120])
+    s, _ = call("GET", "/export"); check("export needs a token", s == 403)
+    s, er = call("POST", "/register", None, body={"school_name": "Erase Me High"}); ET = er["token"]
+    s, _ = call("DELETE", "/school", ET, body={"confirm": "wrong name"}); check("erase needs the exact school name", s == 400)
+    s, _ = call("DELETE", "/school", None, body={"confirm": "Erase Me High"}); check("erase needs a token", s == 403)
+    s, r = call("DELETE", "/school", ET, body={"confirm": " erase  me HIGH "}); check("erase succeeds with the name typed", s == 200 and r["deleted"] is True, str(r))
+    s, _ = call("GET", "/analytics/summary", ET); check("erased school's token stops working", s == 403)
+    s, _ = call("POST", "/login", ET); check("erased school cannot log in", s in (401, 403))
+    s, ex2 = call("GET", "/export", TA); check("other schools untouched by an erase", s == 200 and ex2["school"]["school_name"] == "School A")
+    s, rr = call("POST", "/register", None, body={"school_name": "Erase Me High"}); check("erased name can be registered again", s == 201)
     # -- token rotation / revocation
     s, rt = call("POST", "/token/rotate", TB, body={})
     check("rotate gives a new token", s == 200 and rt["token"].startswith("school-") and rt["token"] != TB, str(rt))

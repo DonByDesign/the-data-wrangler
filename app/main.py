@@ -587,6 +587,41 @@ def _promotion_flag(rows, grade):
                 "Promotion needs 40% in three subjects (one a Home Language) and 30% in three others.")
     return None
 
+def _slope(vals):
+    """Least-squares slope per term over evenly spaced points."""
+    n = len(vals)
+    xm, ym = (n - 1) / 2, sum(vals) / n
+    den = sum((i - xm) ** 2 for i in range(n))
+    return sum((i - xm) * (v - ym) for i, v in enumerate(vals)) / den if den else 0.0
+
+def next_period_label(year, term):
+    return period_label(year, term + 1) if term < 4 else period_label(year + 1, 1)
+
+def project_next_term(periods, stats):
+    """Transparent early-warning: straight-line trend over the last (up to) three terms, carried one term forward.
+    Needs at least two terms. Confidence is 'low' with two terms and 'medium' with three; never higher."""
+    if len(stats) < 2:
+        return None
+    win = stats[-3:]
+    out = {"next_label": next_period_label(*periods[-1]), "terms_used": len(win),
+           "confidence": "medium" if len(win) >= 3 else "low", "avg": None, "att_pct": None, "will_fail": False, "will_miss": False}
+    marks = [x["avg"] for x in win]
+    if all(v is not None for v in marks):
+        out["avg"] = round(max(0.0, min(100.0, marks[-1] + _slope(marks))), 1)
+        out["will_fail"] = out["avg"] < PASS_MARK
+    atts = [x["att"] for x in win]
+    if all(v is not None for v in atts):
+        out["att_pct"] = round(max(0.0, min(1.0, atts[-1] + _slope(atts))) * 100, 1)
+        out["will_miss"] = out["att_pct"] < ATT_LOW * 100
+    return out
+
+def _with_early_step(steps, early):
+    if not early:
+        return steps
+    steps = [x for x in steps if not x["what"].startswith("No action needed")]
+    steps.insert(0, {"who": "Class teacher", "what": "Have a short, supportive conversation now and agree one small step (extra practice, a catch-up slot or an attendance check-in). Acting before the term ends is far easier than after a failing report.", "when": "Within 2 weeks"})
+    return steps
+
 def learner_status(lid, by_period, current):
     """by_period: {(year, term): [rows]} for one learner, only periods up to `current`."""
     periods = sorted(by_period)
@@ -653,6 +688,19 @@ def learner_status(lid, by_period, current):
         evidence.append("Was a concern last term and is no longer.")
     else:
         status = "on_track"
+    proj = project_next_term(periods, stats)
+    early = False
+    if proj and status not in ("critical", "chronic_failing", "chronic_absent"):
+        newly_fail = proj["will_fail"] and not cur["failing"]
+        newly_miss = proj["will_miss"] and not cur["absent"]
+        if (newly_fail or newly_miss) and (delta_m is None or delta_m < 0 or delta_a is None or delta_a < 0):
+            early = True
+            bits = []
+            if newly_fail: bits.append(f"average mark of about {proj['avg']:.0f}%")
+            if newly_miss: bits.append(f"attendance of about {proj['att_pct']:.0f}%")
+            evidence.append(f"Early warning: on the current trend this learner is heading for {' and '.join(bits)} in {proj['next_label']} "
+                            f"({proj['confidence']} confidence, based on {proj['terms_used']} terms). This is a trend, not a certainty.")
+            flags.append("early_warning")
     if cur["failing"]: flags.append("failing")
     if cur["absent"]: flags.append("absent")
     if chronic_fail: flags.append("chronic_failing")
@@ -661,8 +709,8 @@ def learner_status(lid, by_period, current):
             "trail": trail, "terms_on_record": len(periods),
             "avg_sba": None if cur["avg"] is None else round(cur["avg"], 1),
             "attendance_pct": None if cur["att"] is None else round(cur["att"] * 100, 1),
-            "failing_subjects": cur["below50"],
-            "next_steps": status_next_steps(status, flags, cur, severe_att, very_low, n)}
+            "failing_subjects": cur["below50"], "projection": proj, "early_warning": early,
+            "next_steps": _with_early_step(status_next_steps(status, flags, cur, severe_att, very_low, n), early)}
 
 def status_next_steps(status, flags, cur, severe_att, very_low, n_terms):
     """Concrete steps for the admin. Attendance steps follow the national Policy on Learner Attendance;
@@ -814,6 +862,7 @@ def build_summary(history, year, term, names=None, interventions=None):
         "at_risk": top,
         "learner_status": {"counts": status_counts_l, "labels": STATUS_LABELS, "order": STATUS_ORDER,
                            "multi_term": len(periods) >= 2,
+                           "early_warning": sum(1 for x in roster if x.get("early_warning")),
                            "needing_action_without_plan": sum(1 for x in need_help if not x["has_active_intervention"])},
         "roster": roster[:400],
         "at_risk_total": len(at_risk),
@@ -857,6 +906,10 @@ def rule_recommendations(s):
             ("Their first failing or low-attendance term. Act early before it becomes a pattern."
              if s["learner_status"].get("multi_term") else
              "Only one term is on record, so these are first signals. Upload earlier terms to tell a one-off from a pattern."), "new_concern")
+    ew = s.get("learner_status", {}).get("early_warning", 0)
+    if ew:
+        add("medium", "Learners", f"{ew} learner{'s are' if ew != 1 else ' is'} on course to fail or miss school next term",
+            "Their marks or attendance are trending down and, if nothing changes, will cross the line next term. A conversation and a small support step now is the cheapest moment to act. This is a trend over two or three terms, not a certainty.", "early_warning")
     if lc.get("declining"):
         k = lc["declining"]
         add("medium", "Learners", f"{k} learner{'s are' if k != 1 else ' is'} slipping",
@@ -1246,6 +1299,10 @@ class DataWranglerServer(BaseHTTPRequestHandler):
         self.send_header("Vary", "Origin")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Cache-Control", "no-store")
+        self.send_header("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")
         self.end_headers()
         self.wfile.write(body)
 
@@ -1523,6 +1580,47 @@ class DataWranglerServer(BaseHTTPRequestHandler):
         log(f"AUDIT: school={sid} deleted intervention {int(iv_id)}")
         self._json(200, {"deleted": True})
 
+    # -- POPIA data rights: a school can take all its data out, or have it erased ---------
+    def _export(self):
+        school = self._auth()
+        if not school:
+            return
+        sid = school["id"]
+        if not rate_ok(f"export:{sid}", 10):
+            return self._json(429, {"detail": "Too many exports. Please try again later."})
+        pull = lambda t, sel="*": supabase_get_all(f"{t}?school_id=eq.{q(sid)}&select={sel}")
+        out = {
+            "exported_at": datetime.now(timezone.utc).isoformat(),
+            "school": {"id": sid, "school_name": school["school_name"]},
+            "learners": pull("sasams_students", "id_number,first_name,last_name,grade,subject,sba_mark,attendance_rate"),
+            "term_history": pull("sasams_student_history", "id_number,subject,grade,sba_mark,attendance_rate,year,term"),
+            "interventions": pull("sasams_interventions"),
+            "term_reports": pull("sasams_term_reports"),
+        }
+        log(f"AUDIT: school={sid} exported its data")
+        self._json(200, out)
+
+    def _delete_school(self):
+        school = self._auth()
+        if not school:
+            return
+        sid = school["id"]
+        if not rate_ok(f"erase:{sid}", 5):
+            return self._json(429, {"detail": "Too many attempts. Please try again later."})
+        try:
+            data = self._read_json()
+        except ValueError as e:
+            return self._json(400, {"detail": str(e)})
+        if school_name_key(data.get("confirm", "")) != school_name_key(school["school_name"]):
+            return self._json(400, {"detail": "To confirm, type your school's exact name."})
+        # children first, the school record last, so nothing is left behind if a step fails
+        for table in ("sasams_interventions", "sasams_term_reports", "sasams_student_history", "sasams_students"):
+            supabase_request("DELETE", f"{table}?school_id=eq.{q(sid)}")
+        supabase_request("DELETE", f"sasams_schools?id=eq.{q(sid)}")
+        cache_drop(sid)
+        log(f"AUDIT: school={sid} ERASED itself and all its data at its own request")
+        self._json(200, {"deleted": True})
+
     def _recommendations(self, qs):
         school = self._auth()
         if not school:
@@ -1634,6 +1732,8 @@ class DataWranglerServer(BaseHTTPRequestHandler):
         route, qs = parts.path.rstrip("/"), urllib.parse.parse_qs(parts.query)
         if route == "/api/v1/health":
             return self._json(200, {"status": "ok", "ai_model": bool(LLM_URL or GEMINI_API_KEY), "diagnose_ai": bool(GEMINI_API_KEY), "email": EMAIL_ENABLED})
+        if route == "/api/v1/export":
+            return self._guard(self._export)
         m = re.match(r"^/api/v1/learners/(\d{1,20})$", route)
         if route not in ("/api/v1/analytics/summary", "/api/v1/interventions", "/api/v1/report") and not m:
             return self._json(404, {"detail": "Not found"})
@@ -1655,6 +1755,8 @@ class DataWranglerServer(BaseHTTPRequestHandler):
         self._guard(self._intervention_update, m.group(1))
 
     def do_DELETE(self):
+        if urllib.parse.urlsplit(self.path).path.rstrip("/") == "/api/v1/school":
+            return self._guard(self._delete_school)
         m = re.match(r"^/api/v1/interventions/(\d{1,12})$", urllib.parse.urlsplit(self.path).path)
         if not m:
             return self._json(404, {"detail": "Not found"})

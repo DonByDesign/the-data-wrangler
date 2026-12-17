@@ -1,0 +1,27 @@
+from playwright.sync_api import sync_playwright
+import sys
+errs=[]
+with sync_playwright() as p:
+    b=p.chromium.launch(); pg=b.new_page(viewport={'width':390,'height':800})
+    pg.on('console',lambda m: errs.append(m.text) if m.type=='error' else None)
+    pg.on('pageerror',lambda e: errs.append(str(e)))
+    pg.goto('http://127.0.0.1:8099/index.html'); pg.wait_for_timeout(500)
+    pg.click('#demoBtn'); pg.wait_for_selector('#demoBar:not([hidden])'); pg.wait_for_timeout(1200)
+    txt=pg.inner_text('#insightsPanel'); assert 'Learners' in txt and '34' in txt, txt[:200]
+    assert 'Early warning' in txt, 'early warning tile missing'
+    pg.click('[data-stfilter="early_warning"]'); pg.wait_for_timeout(300)
+    assert 'if the trend continues' in pg.inner_text('#rosterCard') or pg.locator('#rosterCard details').count()>0
+    assert pg.evaluate('document.documentElement.scrollWidth<=window.innerWidth'), 'overflow'
+    pg.screenshot(path='/tmp/shots/demo_insights.png')
+    pg.click('#wsTabs [data-ws="interventions"]'); pg.wait_for_timeout(600)
+    assert len(pg.inner_text('#ivPanel'))>50
+    pg.click('#demoExit'); pg.wait_for_timeout(300)
+    assert pg.is_visible('#demoBtn')
+    pg.click('[data-legal-open="privacy"]'); pg.wait_for_selector('#legalModal.open')
+    assert 'POPIA' in pg.inner_text('#legalBody')
+    for t in ['terms','security','data']:
+        pg.click(f'#legalTabs [data-legal="{t}"]')
+    pg.screenshot(path='/tmp/shots/legal.png')
+    b.close()
+bad=[e for e in errs if 'favicon' not in e and 'ERR_' not in e]
+print('console errors:',bad); sys.exit(1 if bad else 0)

@@ -40,7 +40,7 @@ try:
     for t in (1, 2, 3):
         b, ct = mp(term(t)); post("/ingest", TOK, b, ct, f"?year=2026&term={t}")
     with sync_playwright() as p:
-        br = p.chromium.launch(); ctx = br.new_context(viewport={"width": 1280, "height": 900}, device_scale_factor=1)
+        br = p.chromium.launch(); ctx = br.new_context(bypass_csp=True, viewport={"width": 1280, "height": 900}, device_scale_factor=1)
         ctx.add_init_script(f"window.DW_API_URL='http://127.0.0.1:{API_PORT}/api/v1'")
         pg = ctx.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
         pg.goto(f"http://127.0.0.1:{WEB}/index.html"); pg.wait_for_timeout(600)
@@ -74,13 +74,13 @@ try:
         pg.click("#ivSave"); pg.wait_for_timeout(1200)
         check("intervention saved (no 'not in your data' error)", "not in your school" not in pg.content())
         # mobile
-        m = br.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2); m.add_init_script(f"window.DW_API_URL='http://127.0.0.1:{API_PORT}/api/v1'")
+        m = br.new_context(bypass_csp=True, viewport={"width": 390, "height": 844}, device_scale_factor=2); m.add_init_script(f"window.DW_API_URL='http://127.0.0.1:{API_PORT}/api/v1'")
         mp_ = m.new_page(); mp_.goto(f"http://127.0.0.1:{WEB}/index.html"); mp_.click("#navBtn"); mp_.fill("#tokenInput", TOK); mp_.click("#loginBtn"); mp_.wait_for_timeout(1200)
         mp_.click('[data-ws="insights"]'); mp_.wait_for_selector(".st-tiles"); mp_.wait_for_timeout(500)
         check("no horizontal overflow on phone", mp_.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1"))
         mp_.wait_for_timeout(7500); mp_.screenshot(path=f"{OUT}/5_phone.png")
         # waking the server + duplicate school name
-        w = br.new_context(viewport={"width": 1000, "height": 800}); w.add_init_script(f"window.DW_API_URL='http://127.0.0.1:{API_PORT}/api/v1'")
+        w = br.new_context(bypass_csp=True, viewport={"width": 1000, "height": 800}); w.add_init_script(f"window.DW_API_URL='http://127.0.0.1:{API_PORT}/api/v1'")
         cnt = {"n": 0}
         def health(route):
             cnt["n"] += 1

@@ -3,6 +3,13 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="description" content="Check SA-SAMS exports for errors before you submit to the DDD dashboard, then see which learners are failing or missing school and what to do about it. Built for South African schools.">
+<meta name="robots" content="index,follow">
+<meta property="og:type" content="website">
+<meta property="og:title" content="The Data Wrangler | SA-SAMS Pre-Flight">
+<meta property="og:description" content="Validate SA-SAMS data in seconds, spot chronically failing and absent learners, and get a clear action plan for the school.">
+<meta name="twitter:card" content="summary">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://*.onrender.com https://*.web.app https://*.firebaseapp.com http://127.0.0.1:* http://localhost:*; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
@@ -264,6 +271,18 @@
   .subpanel { text-align: left; margin: 0 0 16px; padding: 14px; border-radius: 14px; background: var(--surface-2); border: 1px solid var(--border); }
   .subpanel .field { margin-bottom: 10px; }
   .subpanel .btn { width: 100%; }
+  .legal-tabs { margin-bottom: 14px; }
+  .legal-body { text-align: left; font-size: 14px; line-height: 1.6; max-height: 52vh; overflow: auto; padding-right: 4px; }
+  .legal-body h3 { font-size: 15px; margin: 18px 0 6px; } .legal-body h3:first-child { margin-top: 0; }
+  .legal-body p, .legal-body li { color: var(--muted); } .legal-body ul { padding-left: 20px; margin: 6px 0; }
+  .legal-body .stamp { font-size: 12px; color: var(--muted); margin-top: 18px; }
+  .legal-body .ok-li::marker { color: var(--ok); } .legal-body .plan-li::marker { color: var(--warn); }
+  .btn-danger { background: var(--err); color: #fff; border: 0; border-radius: 980px; padding: 10px 18px; font: inherit; font-weight: 600; cursor: pointer; }
+  .data-actions { display: grid; gap: 10px; margin: 12px 0; } .danger { border: 1px solid var(--err); border-radius: 14px; padding: 14px; margin-top: 14px; }
+  .danger h3 { color: var(--err); margin-top: 0 !important; } .danger input { width: 100%; margin: 8px 0; }
+  .foot-links { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; margin-top: 8px; font-size: 13px; }
+  .foot-links button { background: none; border: 0; color: var(--muted); cursor: pointer; font: inherit; padding: 6px 4px; text-decoration: underline; text-underline-offset: 3px; }
+  .demo-bar { display: flex; gap: 12px; align-items: center; justify-content: center; flex-wrap: wrap; background: var(--warn-bg); color: var(--warn); border-radius: 14px; padding: 10px 14px; margin: 0 0 16px; font-size: 13.5px; text-align: center; }
   .srv { font-size: 12.5px; padding: 8px 12px; border-radius: 10px; background: var(--warn-bg); color: var(--warn); margin: 0 0 14px; text-align: left; }
   .srv.err, .name-err { color: var(--err); }
   .name-err { font-size: 13px; text-align: left; margin: 0 4px 12px; }
@@ -413,6 +432,7 @@
 </style>
 </head>
 <body>
+<noscript><p style="padding:16px;text-align:center">The Data Wrangler needs JavaScript to check your files in the browser. Please enable it and reload.</p></noscript>
 
 <nav>
   <div class="logo">
@@ -441,6 +461,7 @@
       <p class="lead" data-i18n="hero.lead">Upload your export to instantly catch missing IDs, anomalies and errors before submitting to the DDD dashboard.</p>
       <div class="hero-cta">
         <button class="btn btn-primary btn-lg" data-open-login><span data-i18n="hero.cta">Start Pre-Flight Validation</span><svg class="i" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+        <button class="btn btn-ghost btn-lg" id="demoBtn" type="button">See a live demo</button>
         <a class="btn btn-ghost btn-lg" href="#how" data-i18n="hero.how">How it works</a>
       </div>
 
@@ -489,7 +510,8 @@
         <div class="card step-card reveal"><h3 data-i18n="how3.t">Commit</h3><p data-i18n="how3.p">Push only the clean records to your database.</p></div>
       </div>
     </section>
-    <footer>© <span id="yr"></span> The Data Wrangler · <span data-i18n="foot">Built for South African schools</span></footer>
+    <footer>© <span id="yr"></span> The Data Wrangler · <span data-i18n="foot">Built for South African schools</span>
+      <nav class="foot-links" aria-label="Legal"><button type="button" data-legal-open="privacy">Privacy</button><button type="button" data-legal-open="terms">Terms</button><button type="button" data-legal-open="security">Security</button><button type="button" data-legal-open="data">Your data</button></nav></footer>
   </div>
 </main>
 
@@ -545,6 +567,21 @@
     <div class="panel wide" id="reportPanel" hidden></div>
   </div>
 </main>
+
+<!-- Privacy, terms, security, your data -->
+<div class="modal-overlay" id="legalModal" role="dialog" aria-modal="true" aria-labelledby="legalTitle" aria-hidden="true">
+  <div class="modal" style="max-width:680px">
+    <h2 id="legalTitle" style="margin-bottom:12px">Trust centre</h2>
+    <div class="tabs legal-tabs" role="tablist" id="legalTabs">
+      <button class="tab" role="tab" data-legal="privacy" aria-selected="true">Privacy</button>
+      <button class="tab" role="tab" data-legal="terms" aria-selected="false">Terms</button>
+      <button class="tab" role="tab" data-legal="security" aria-selected="false">Security</button>
+      <button class="tab" role="tab" data-legal="data" aria-selected="false">Your data</button>
+    </div>
+    <div id="legalBody" class="legal-body" tabindex="0"></div>
+    <button class="cancel" id="legalClose" type="button">Close</button>
+  </div>
+</div>
 
 <!-- Login -->
 <div class="modal-overlay" id="loginModal" role="dialog" aria-modal="true" aria-labelledby="loginTitle" aria-hidden="true">
@@ -1055,13 +1092,14 @@ function resetWorkspace() {
    ===================================================================== */
 function refreshSchoolUI() { $('schoolLabel').textContent = state.school; }
 function enterWorkspace() {
-  landingPage.hidden = true; appWorkspace.hidden = false; $('historyBtn').hidden = false; $('rotateBtn').hidden = false;
+  landingPage.hidden = true; appWorkspace.hidden = false; $('historyBtn').hidden = false; $('rotateBtn').hidden = false; { const d = $('dataBtn'); if (d) d.hidden = false; }
   $('navBtn').textContent = t('nav.logout'); refreshSchoolUI(); setWs('upload'); window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 function logout() {
+  if (state.demo) { state.demo = false; const bar = $('demoBar'); if (bar) bar.hidden = true; const ub = document.querySelector('#wsTabs [data-ws="upload"]'); if (ub) ub.hidden = false; }
   state.token = ''; state.school = ''; SS.del('dw_token'); closeOverlay(false); resetWorkspace();
   ins.data = null; ins.recs = null; ins.period = null; ins.showAll = false; ivs.list = null; ivs.filter = ''; $('insightsPanel').innerHTML = ''; $('ivPanel').innerHTML = ''; rpt.data = null; rpt.anon = false; $('reportPanel').innerHTML = '';
-  appWorkspace.hidden = true; landingPage.hidden = false; $('historyBtn').hidden = true; $('rotateBtn').hidden = true; $('navBtn').textContent = t('nav.access'); window.scrollTo({ top: 0 });
+  appWorkspace.hidden = true; landingPage.hidden = false; $('historyBtn').hidden = true; $('rotateBtn').hidden = true; { const d = $('dataBtn'); if (d) d.hidden = true; } $('navBtn').textContent = t('nav.access'); window.scrollTo({ top: 0 });
 }
 function openLogin() { $('forgotPanel').hidden = true; openOverlay(loginModal, $('tokenInput')); }
 function flagInvalid(fieldId) { const f = $(fieldId); f.classList.remove('invalid'); void f.offsetWidth; f.classList.add('invalid'); }
@@ -1764,6 +1802,7 @@ const riskPill = (lvl, score) => '<span class="pill ' + (lvl === 'high' ? 'bad' 
 const periodQS = p => p ? '?year=' + p.year + '&term=' + p.term : '';
 
 async function api(method, path, body) {
+  if (state.demo) return demoApi(method, path);
   const res = await fetch(API_URL + path, {
     method, headers: Object.assign({ 'X-Wrangler-Token': state.token }, body ? { 'Content-Type': 'application/json' } : {}),
     body: body ? JSON.stringify(body) : undefined
@@ -1877,10 +1916,11 @@ function renderInsights() {
   $('repBtn').onclick = openReport;
   $('insPeriod').onchange = e => { const [y, tm] = e.target.value.split('-').map(Number); ins.period = { year: y, term: tm }; ins.recs = null; ins.showAll = false; ins.data = null; loadInsights(); };
 }
-const ST_TONE = { critical: 'bad', chronic_failing: 'bad', chronic_absent: 'bad', new_concern: 'warn', declining: 'warn', watch: 'neutral', on_track: 'ok', improving: 'ok' };
+const ST_TONE = { early_warning: 'warn', critical: 'bad', chronic_failing: 'bad', chronic_absent: 'bad', new_concern: 'warn', declining: 'warn', watch: 'neutral', on_track: 'ok', improving: 'ok' };
 function statusTiles(d) {
   const L = d.learner_status, f = ins.statusFilter || '';
-  const tiles = L.order.filter(k => k !== 'watch' || L.counts[k]).map(k => '<button class="st-tile ' + ST_TONE[k] + (f === k ? ' on' : '') + '" data-stfilter="' + k + '"><div class="n">' + L.counts[k] + '</div><div class="l">' + esc(L.labels[k]) + '</div></button>').join('');
+  const ord = L.order.filter(k => k !== 'watch' || L.counts[k]), ew = L.early_warning || 0;
+  const tiles = (ew ? ['early_warning'] : []).concat(ord).map(k => '<button class="st-tile ' + ST_TONE[k] + (f === k ? ' on' : '') + '" data-stfilter="' + k + '"><div class="n">' + (k === 'early_warning' ? ew : L.counts[k]) + '</div><div class="l">' + esc(k === 'early_warning' ? 'Early warning' : L.labels[k]) + '</div></button>').join('');
   return '<div class="st-tiles" role="group" aria-label="Learners by status">' + tiles + '</div>';
 }
 function stepsHTML(steps) { return steps.map(x => '<div class="step"><b>' + esc(x.who) + '</b><span>' + esc(x.what) + '</span><span class="w">' + esc(x.when) + '</span></div>').join(''); }
@@ -1893,22 +1933,22 @@ function supportSuggestion(r) {
 function rosterBlock(d) {
   const f = ins.statusFilter || '', g = ins.gradeFilter || '';
   const grades = [...new Set(d.roster.map(r => r.grade).filter(x => x != null))].sort((a, b) => a - b);
-  let list = d.roster.filter(r => (f ? r.status === f : r.status !== 'on_track' && r.status !== 'improving') && (!g || String(r.grade) === g));
+  let list = d.roster.filter(r => (f ? (f === 'early_warning' ? r.early_warning : r.status === f) : (r.early_warning || r.status !== 'on_track') && r.status !== 'improving') && (!g || String(r.grade) === g));
   const shown = ins.showAll ? list : list.slice(0, 25);
   const head = '<div class="p3-head" style="margin-bottom:6px"><div><h4 style="font-size:16px">Learner status</h4><p class="cap" style="margin:0">' +
-    (f ? esc(d.learner_status.labels[f]) : 'Learners who need attention, worst first') + '. Open a learner to see the evidence and what to do.</p></div>' +
-    '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><select class="sel" id="stFilter" aria-label="Status"><option value="">Needs attention</option>' +
+    (f ? esc(f === 'early_warning' ? 'Early warning: on course to fail or miss school next term' : d.learner_status.labels[f]) : 'Learners who need attention, worst first') + '. Open a learner to see the evidence and what to do.</p></div>' +
+    '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><select class="sel" id="stFilter" aria-label="Status"><option value="">Needs attention</option>' + (d.learner_status.early_warning ? '<option value="early_warning"' + (f === 'early_warning' ? ' selected' : '') + '>Early warning (' + d.learner_status.early_warning + ')</option>' : '') +
     d.learner_status.order.map(k => '<option value="' + k + '"' + (f === k ? ' selected' : '') + '>' + esc(d.learner_status.labels[k]) + ' (' + d.learner_status.counts[k] + ')</option>').join('') + '</select>' +
     '<select class="sel" id="grFilter" aria-label="Grade"><option value="">All grades</option>' + grades.map(x => '<option value="' + x + '"' + (g === String(x) ? ' selected' : '') + '>Grade ' + x + '</option>').join('') + '</select></div></div>';
   if (!list.length) return head + '<p class="good">' + (f || g ? 'No learners match this filter.' : 'No learner needs attention this term.') + '</p>';
   const note = d.learner_status.multi_term ? '' : '<p class="mini-note">Only one term is on record, so “chronic” cannot be judged yet. Upload earlier terms to see patterns across terms.</p>';
   return head + note + shown.map((r, i) =>
     '<details class="lr"' + (i === 0 && ins.openFirst !== false && (r.status === 'critical') ? ' open' : '') + '><summary><div class="who"><b>' + esc(r.name || 'Unnamed learner') + '</b><span class="sub2">Grade ' + esc(r.grade ?? '?') + ' · ' + esc(maskValue(r.id_number)) + '</span></div>' +
-    '<span class="pill ' + ST_TONE[r.status] + '">' + esc(r.label) + '</span><span class="sub2">' + pct(r.avg_sba) + ' avg · ' + pct(r.attendance_pct) + ' attendance</span>' +
+    '<span class="pill ' + ST_TONE[r.status] + '">' + esc(r.label) + '</span>' + (r.early_warning ? '<span class="pill warn">Early warning</span>' : '') + '<span class="sub2">' + pct(r.avg_sba) + ' avg · ' + pct(r.attendance_pct) + ' attendance</span>' +
     (r.has_active_intervention ? '<span class="pill neutral">In support</span>' : '') + '</summary><div class="body">' +
     '<h5>Why</h5><ul>' + r.evidence.map(e => '<li>' + esc(e) + '</li>').join('') + '</ul>' +
     (r.trail.length > 1 ? '<h5>Term by term</h5><div class="trail">' + r.trail.map(t2 => '<span class="' + (t2.failing ? 'f ' : '') + (t2.absent ? 'a' : '') + '">' + esc(t2.label) + ': ' + pct(t2.avg_sba) + ' · ' + pct(t2.attendance_pct) + '</span>').join('') + '</div>' : '') +
-    '<h5>What to do</h5>' + stepsHTML(r.next_steps) +
+    (r.projection && (r.projection.avg != null || r.projection.att_pct != null) ? '<h5>Next term, if the trend continues</h5><p class="cap" style="margin:0 0 8px">' + esc(r.projection.next_label) + ': ' + (r.projection.avg != null ? 'average about ' + Math.round(r.projection.avg) + '%' : '') + (r.projection.avg != null && r.projection.att_pct != null ? ' · ' : '') + (r.projection.att_pct != null ? 'attendance about ' + Math.round(r.projection.att_pct) + '%' : '') + ' (' + esc(r.projection.confidence) + ' confidence, ' + r.projection.terms_used + ' terms). A trend, not a certainty.</p>' : '') + '<h5>What to do</h5>' + stepsHTML(r.next_steps) +
     '<div class="actions" style="justify-content:flex-start;margin-top:10px">' + (r.has_active_intervention ? '' : '<button class="btn btn-primary btn-sm" data-sup2="' + esc(r.id_number) + '">Add support plan</button>') +
     '<button class="btn btn-ghost btn-sm" data-profile="' + esc(r.id_number) + '">Profile</button></div></div></details>').join('') +
     (list.length > shown.length ? '<div class="actions"><button class="btn btn-ghost btn-sm" id="showAllBtn">Show all ' + list.length + '</button></div>' : '') +
@@ -2062,6 +2102,102 @@ if (savedToken) {
     else if (r.status === 403) { SS.del('dw_token'); }
   }).catch(() => toast(t('toast.api'), 'error', 6500));
 }
+
+/* =====================================================================
+   Trust centre (privacy, terms, security, your data) and live demo
+   ===================================================================== */
+const CONTACT_EMAIL = ''; // set to your support address to show a Contact line in the legal pages
+const LEGAL = {
+  privacy: () => '<h3>Privacy notice</h3>' +
+    '<p>The Data Wrangler helps a school check its SA-SAMS exports and understand learner performance and attendance. This notice explains what happens to the data you upload.</p>' +
+    '<h3>Who is responsible</h3><p>Your school is the <b>responsible party</b> under POPIA for the learner information it uploads. The Data Wrangler acts as an <b>operator</b>, processing that information only to provide the service, on the school\'s instructions. Schools should have an operator agreement in place before uploading real learner data. Ask for one' + (CONTACT_EMAIL ? ' at ' + esc(CONTACT_EMAIL) : '') + '.</p>' +
+    '<h3>What is processed</h3><ul><li>School name and the contact email you register with.</li><li>Learner marks, attendance and identifiers contained in the CSV files you choose to <b>Commit</b>. Files that are only validated are not stored.</li><li>Support plans you record for learners.</li></ul>' +
+    '<h3>Where it goes</h3><ul><li>Hosting and database: Render (application) and Supabase (database).</li><li>Email: Brevo, only to send your school token and optional token-change notices.</li><li>AI summaries: Google Gemini receives <b>anonymised aggregate figures only</b> (counts and averages). No names, ID numbers, learner rows or school name are sent.</li></ul>' +
+    '<h3>Your rights</h3><p>You can download everything held for your school, or permanently erase it, at any time from the <b>Your data</b> tab. Erasure removes learners, history, support plans, reports and the school record.</p>' +
+    '<p class="stamp">This is a plain-language summary and is not legal advice. Data location is determined by the hosting regions configured for the service; confirm these with the operator if residency matters to your school.</p>',
+  terms: () => '<h3>Terms of use</h3><ul><li>The service is a pre-submission checking and insights aid. It does <b>not</b> replace SA-SAMS, the DDD dashboard or any official Department process, and you remain responsible for the accuracy of what you submit.</li>' +
+    '<li>Insights and recommended next steps are decision support. They follow the published attendance and promotion policies in general terms and must be applied with professional judgement and the school\'s own policies.</li>' +
+    '<li>Keep your school token private. Anyone holding it can see and change your school\'s data. Use <b>New token</b> if it may have been shared.</li>' +
+    '<li>Only upload information your school is entitled to process. Do not upload data for another school.</li>' +
+    '<li>The service is provided as is, during its early-access phase, without uptime guarantees.</li></ul>' +
+    '<p class="stamp">These terms are a working draft pending legal review.</p>',
+  security: () => '<h3>How your data is protected</h3><ul>' +
+    ['Every request is authenticated with your school token and every query is scoped to your school; schools cannot see each other\'s data.',
+     'Traffic is encrypted in transit (HTTPS). The API sends strict security headers and the page enforces a content security policy.',
+     'Tokens, database keys and AI keys never appear in the web page or the code repository.',
+     'Only anonymised aggregates ever reach the AI service.',
+     'Sensitive actions (login, commit, token change, export, erase) are written to an audit log.',
+     'Rate limits protect against abuse and guessing. The code is scanned for secrets and vulnerabilities on every change.'].map(x => '<li class="ok-li">' + x + '</li>').join('') + '</ul>' +
+    '<h3>On the roadmap</h3><ul>' + ['Individual user accounts and roles (principal, teacher, district officer).', 'Hosting and database in a South African region.', 'Independent penetration test and formal security certification.'].map(x => '<li class="plan-li">' + x + '</li>').join('') + '</ul>',
+  data: () => '<h3>Your data</h3><p>You are in control of what is stored for your school.</p>' +
+    '<div class="data-actions"><button class="btn btn-ghost" id="exportBtn" type="button">Download everything (JSON)</button></div>' +
+    '<div class="danger"><h3>Delete my school and all its data</h3><p>This permanently erases learners, history, support plans, reports and your school record. It cannot be undone.</p>' +
+    '<label class="cap" for="eraseConfirm">Type your school name to confirm</label><input id="eraseConfirm" autocomplete="off" placeholder="School name">' +
+    '<button class="btn btn-danger" id="eraseBtn" type="button">Delete permanently</button></div>'
+};
+function showLegal(tab) {
+  tab = LEGAL[tab] ? tab : 'privacy';
+  document.querySelectorAll('#legalTabs .tab').forEach(b => b.setAttribute('aria-selected', String(b.dataset.legal === tab)));
+  let h = LEGAL[tab]();
+  if (tab === 'data' && (!state.token || state.demo)) h = '<h3>Your data</h3><p>' + (state.demo ? 'You are viewing a demo with fictional learners.' : 'Log in to download or erase your school\'s data.') + '</p>';
+  if (CONTACT_EMAIL && tab !== 'data') h += '<p class="stamp">Contact: ' + esc(CONTACT_EMAIL) + '</p>';
+  $('legalBody').innerHTML = h;
+  if (tab === 'data' && state.token && !state.demo) wireDataPanel();
+}
+function wireDataPanel() {
+  $('exportBtn').onclick = async () => {
+    try {
+      const d = await api('GET', '/export');
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(d, null, 2)], { type: 'application/json' }));
+      a.download = 'data-wrangler-export-' + new Date().toISOString().slice(0, 10) + '.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+      toast('Export downloaded.', 'success');
+    } catch (e) { if (e.message !== 'auth') toast(e.message, 'error'); }
+  };
+  $('eraseBtn').onclick = async () => {
+    const v = $('eraseConfirm').value.trim();
+    if (!v) { toast('Type your school name to confirm.', 'error'); return; }
+    try {
+      const r = await fetch(API_URL + '/school', { method: 'DELETE', headers: { 'X-Wrangler-Token': state.token, 'Content-Type': 'application/json' }, body: JSON.stringify({ confirm: v }) });
+      if (!r.ok) { let j = null; try { j = await r.json(); } catch (_) {} throw new Error(detailMsg(j) || 'Could not erase.'); }
+      logout(); toast('Your school and all its data were erased.', 'success', 7000);
+    } catch (e) { toast(e.message, 'error'); }
+  };
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-legal-open]'); if (b) { showLegal(b.dataset.legalOpen); openOverlay($('legalModal'), $('legalClose')); } });
+$('legalTabs').addEventListener('click', e => { const b = e.target.closest('[data-legal]'); if (b) showLegal(b.dataset.legal); });
+$('legalClose').addEventListener('click', () => closeOverlay());
+$('legalModal').addEventListener('click', e => { if (e.target === $('legalModal')) closeOverlay(); });
+// "Your data" entry point for logged-in users
+(function () { const b = document.createElement('button'); b.className = 'btn btn-ghost btn-sm'; b.id = 'dataBtn'; b.hidden = true; b.textContent = 'Your data'; b.setAttribute('data-legal-open', 'data'); $('rotateBtn').after(b); })();
+
+/* ---- read-only live demo (fictional school, no login, no server) ---- */
+const DEMO_MSG = 'This is a read-only demo. Register your school to use this feature.';
+let demoData = null;
+function demoApi(method, path) {
+  const [p, qs] = path.split('?'); const q = new URLSearchParams(qs || '');
+  const keys = Object.keys(demoData.summary).sort(); const key = q.get('year') ? q.get('year') + '-' + q.get('term') : keys[keys.length - 1];
+  if (method === 'GET' && p === '/analytics/summary') return demoData.summary[key] || demoData.summary[keys[keys.length - 1]];
+  if (method === 'GET' && p === '/interventions') return demoData.interventions;
+  if (method === 'GET' && p === '/report') return demoData.report;
+  if (method === 'POST' && p === '/recommendations') { const s = demoData.summary[key] || demoData.summary[keys[keys.length - 1]]; return { recommendations: s.recommendations, narrative: demoData.report.narrative, model: demoData.report.narrative_model }; }
+  throw new Error(DEMO_MSG);
+}
+async function startDemo() {
+  const btn = $('demoBtn'); btn.disabled = true;
+  try {
+    if (!demoData) { const r = await fetch('demo.json'); if (!r.ok) throw new Error('Demo data unavailable.'); demoData = await r.json(); }
+    state.demo = true; state.token = 'demo'; state.school = demoData.school_name + ' (demo)';
+    enterWorkspace(); document.querySelector('#wsTabs [data-ws="upload"]').hidden = true; $('rotateBtn').hidden = true; $('historyBtn').hidden = true; $('dataBtn').hidden = true; 
+    if (!$('demoBar')) { const bar = document.createElement('div'); bar.id = 'demoBar'; bar.className = 'demo-bar';
+      bar.innerHTML = '<span><b>Live demo</b> with 34 fictional learners across three terms. Nothing here is real or saved.</span><button class="btn btn-sm" id="demoReg" type="button">Register your school</button><button class="btn btn-ghost btn-sm" id="demoExit" type="button">Exit demo</button>';
+      appWorkspace.insertBefore(bar, appWorkspace.firstChild);
+      $('demoReg').onclick = () => { exitDemo(); $('navBtn').click(); };
+      $('demoExit').onclick = exitDemo; }
+    $('demoBar').hidden = false; setWs('insights');
+  } catch (e) { state.demo = false; toast(e.message, 'error'); } finally { btn.disabled = false; }
+}
+function exitDemo() { logout(); }
+$('demoBtn').addEventListener('click', startDemo);
 </script>
 </body>
 </html>

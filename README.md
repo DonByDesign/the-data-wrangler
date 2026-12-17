@@ -43,6 +43,7 @@ South African schools manage learner data in SA-SAMS. Before it can go to the De
 | AI Diagnosis | Explains what is wrong in an upload and what to fix first (Google Gemini). Falls back to built-in rules if the AI is unavailable. |
 | Term history | Every upload is saved as a snapshot for a term and year. Re-uploading a term replaces it. |
 | **Learner status** | Each learner is placed in one status: failing and absent, chronically failing, chronically absent, new concern, declining, watch, on track or improving. "Chronic" means failing (average under 50%, or under 50% in 3 or more subjects) or attendance under 80% in at least 2 of the last 3 terms. Every status comes with the evidence and next steps (who, what, when). |
+| **Early warning** | Learners who are passing now but whose marks or attendance are falling are projected one term ahead with a plain straight-line trend over the last two or three terms (low confidence with two terms, medium with three). They get an "Early warning" tile, a note in their evidence and a first support step. It is a trend, not a prediction of certainty, and it is rule-based and explainable. |
 | **Action plan** | Insights opens with a prioritised plan for the admin, built from the learner statuses. Each item jumps to the learners it is about. |
 | Insights | Status tiles, filterable learner list, and charts for marks, attendance, grades and trend. |
 | Interventions | Record support for a learner (one click from the learner list) and see whether marks move afterwards. This shows movement, not proof of cause. |
@@ -68,10 +69,15 @@ The next steps follow the national **Policy on Learner Attendance** (parent cont
 Browser ──> Firebase Hosting (frontend/)
    │
    └──────> API on Render (app/main.py, Python stdlib only)
+               │  Rule engine: validation, learner status, early-warning
+               │  trend, action plan. Deterministic and explainable.
                ├─> Supabase (PostgreSQL over REST)
-               ├─> Google Gemini  (anonymised counts only)
+               ├─> Google Gemini  (anonymised school-level counts only;
+               │                   writes the readable briefing, never sees learners)
                └─> Brevo          (token emails)
 ```
+
+**The analytics ladder.** Describe (Insights charts and tiles), diagnose (evidence on every learner, AI Diagnosis of uploads), predict (early-warning trend) and prescribe (action plan, next steps, support plans). Detection is done by the rule engine on your server. Gemini only turns anonymised totals into prose.
 
 | Layer | Choice |
 |---|---|
@@ -205,6 +211,9 @@ Only anonymised counts: total, valid and invalid rows, how many errors of each t
 | Login or register takes up to a minute | The free Render server sleeps after about 15 minutes idle. The page wakes it when it opens and shows "Waking up the server…". To keep it awake, add a free monitor at uptimerobot.com that checks `https://the-data-wrangler.onrender.com/api/v1/health` every 5 minutes. |
 | "A school with this name is already registered" | Names are unique, ignoring capitals and extra spaces. If it is your school, use "Forgot your token?". Otherwise add your town to the name, for example "Sunrise High (Soweto)". |
 | Site still looks old after a deploy | Hard-refresh (Ctrl+Shift+R). The app caches its shell for offline use. |
+
+## Live demo and trust centre
+The landing page has a read-only demo (fictional data) and footer links for Privacy, Terms, Security and Your data (export and erase). See `docs/COMPLIANCE.md`.
 
 ## Engineering history
 

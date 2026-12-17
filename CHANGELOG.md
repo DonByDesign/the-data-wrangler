@@ -1,5 +1,18 @@
 # Changelog
 
+## v3.6: Early warning
+- Learners who pass today but are trending down are projected one term ahead (straight-line trend over the last 2-3 terms, stated confidence, hedged wording). New "Early warning" tile, filter, pill, projection line, first support step, and an action-plan item.
+- Rule-based and explainable; the AI still receives anonymised school totals only.
+- README architecture and analytics ladder updated; demo data regenerated (3 early-warning learners); new tests in `tests/test_status.py` and `tests/e2e_demo.py`.
+
+## v3.5: Audit release (trust, demo, data rights)
+- **Live demo**: "See a live demo" opens a read-only workspace with 34 fictional learners over three terms. No login, no server, nothing saved (`frontend/demo.json`, built by `tests/make_demo.py`).
+- **Trust centre**: Privacy (POPIA roles), Terms, Security and "Your data" pages in the footer. Draft text, pending legal review (see `docs/COMPLIANCE.md`).
+- **Data rights**: `GET /api/v1/export` downloads everything held for a school; `DELETE /api/v1/school` (typed confirmation) erases it. Both audit-logged.
+- **Security headers** on every API response (HSTS, no-referrer, frame denial, CSP) and a content security policy on the page.
+- Page metadata (description, Open Graph), noscript message, service worker cache bumped to v4.
+- New browser test `tests/e2e_demo.py`.
+
 ## v3.4: Server wake-up and unique school names
 - The page wakes the sleeping server as soon as it opens and shows "Waking up the server…" in the login and register windows. Buttons wait for the server, then carry on by themselves.
 - Registration refuses a school name that is already taken (ignoring capitals and extra spaces) and tells the user to use "Forgot your token?" or add their town to the name. `SQL/unique_school_names.sql` makes the database enforce the same rule.
