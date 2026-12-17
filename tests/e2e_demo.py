@@ -33,6 +33,11 @@ with sync_playwright() as p:
     pg.select_option('#langSel','tn'); pg.wait_for_timeout(200)
     assert pg.inner_text('#demoBtn')!='See a live demo'
     pg.select_option('#langSel','en')
+    # server-written text is translated in the demo
+    for lg,word,absent in [('af','leerders','Action plan'),('zu','abafundi','Action plan'),('tn','baithuti','Action plan')]:
+        pg.goto('http://127.0.0.1:8099/index.html'); pg.select_option('#langSel',lg); pg.click('#demoBtn'); pg.wait_for_selector('#demoBar:not([hidden])'); pg.wait_for_timeout(900)
+        t=pg.inner_text('#insightsPanel'); assert word in t and absent not in t and 'Learner status' not in t, (lg, t[:300])
+    pg.goto('http://127.0.0.1:8099/index.html'); pg.select_option('#langSel','en')
     pg.emulate_media(color_scheme='dark'); pg.reload(); pg.wait_for_timeout(300)
     pg.click('#demoBtn'); pg.wait_for_selector('#demoBar:not([hidden])'); pg.wait_for_timeout(800)
     c=pg.evaluate("(()=>{const b=document.querySelector('#demoReg');const s=getComputedStyle(b);return [s.color,s.backgroundColor]})()")

@@ -4,8 +4,9 @@
 - Removed the keyboard-shortcuts icon, dialog and single-key shortcuts (Escape still closes dialogs).
 - Logo is a link to `#home`; inside the demo it also leaves the demo.
 - Dark mode: the demo bar's "Register your school" button was white on white; fixed.
-- Translations: all four languages now have the same 181 keys (5 were missing). Registration, token, intervention, footer, tab, demo-bar and learner-status labels are translated. The Insights body text, school report and the legal pages are still English.
+- Translations: all four languages now have the same 181 keys (5 were missing). Registration, token, intervention, footer, tab, demo-bar and learner-status labels are translated. The legal pages and the printed PDF header are still English.
 - Insights re-render when the language changes.
+- The demo and the Insights, Interventions and School report screens are translated (Afrikaans, isiZulu, Setswana): a 257-phrase table (`tools/insights_i18n.py`, built into the page by `tools/build_i18n.py`) maps the server's English sentences in the browser. Names, subject names and free-text notes stay as entered. isiZulu and Setswana need review by a native speaker.
 - New regression checks in `tests/e2e_demo.py`.
 
 ## v3.6: Early warning
