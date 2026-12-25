@@ -1,0 +1,9 @@
+# Runs the image you built on your own computer (kind or Docker Desktop).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../base
+images:
+  - name: ghcr.io/donbydesign/the-data-wrangler
+    newName: data-wrangler-api
+    newTag: ci

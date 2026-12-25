@@ -1,0 +1,4 @@
+# Send only what the image needs, so secrets and data can never be baked in.
+**
+!app/__init__.py
+!app/main.py

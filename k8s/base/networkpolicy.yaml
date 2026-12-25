@@ -1,0 +1,18 @@
+# Only the API port in; only DNS and HTTPS out (Supabase, Gemini, Brevo).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: data-wrangler-api
+spec:
+  podSelector:
+    matchLabels: { app: data-wrangler-api }
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - ports:
+        - { protocol: TCP, port: 8000 }
+  egress:
+    - ports:
+        - { protocol: UDP, port: 53 }
+        - { protocol: TCP, port: 53 }
+    - ports:
+        - { protocol: TCP, port: 443 }

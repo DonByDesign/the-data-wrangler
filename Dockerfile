@@ -1,18 +1,24 @@
-# Use the official lightweight Python image
-FROM python:3.11-slim-bookworm
+# Data Wrangler API. Standard library only, so there is nothing to install.
+FROM python:3.13-slim-bookworm
 
-# Set environment variables
-ENV PYTHONDONTWRITEBYTECODE=1
-ENV PYTHONUNBUFFERED=1
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
 
-# Set the working directory
+# Patch OS packages, remove pip (not needed at runtime, a source of CVEs) and create an unprivileged user.
+RUN apt-get update \
+    && apt-get upgrade -y --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/* \
+    && python -m pip uninstall -y pip \
+    && groupadd --system --gid 10001 app \
+    && useradd --system --uid 10001 --gid 10001 --no-create-home --shell /usr/sbin/nologin app
+
 WORKDIR /app
+COPY app/__init__.py app/main.py ./app/
 
-# Copy the application code directly (no requirements.txt needed!)
-COPY ./app ./app
-
-# Expose the port (Render will override this dynamically)
+USER 10001:10001
 EXPOSE 8000
 
-# Run the application
+HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
+  CMD ["python", "-c", "import os,urllib.request;urllib.request.urlopen('http://127.0.0.1:%s/api/v1/health' % os.getenv('PORT','8000'), timeout=4)"]
+
 CMD ["python", "app/main.py"]
