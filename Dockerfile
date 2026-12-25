@@ -1,5 +1,5 @@
 # Data Wrangler API. Standard library only, so there is nothing to install.
-FROM python:3.13-slim-bookworm
+FROM python:3.15-slim-bookworm
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
