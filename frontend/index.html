@@ -717,7 +717,8 @@ en: {
 "fix.checksum":"The last digit does not match the rest of the ID. Check for a typing mistake.","fix.dup":"Same ID as row {row}. Remove the duplicate or correct the ID.",
 "fix.cols":"This row has {got} columns but the header has {want}. Look for a stray or unquoted comma.","fix.zero":"Excel dropped a leading zero. Try {id}.",
 "succ.t":"Ingestion complete","succ.p":"Records ingested: {n}",
-"login.t":"School Login","login.sub":"Enter your school token to open the workspace.","login.forgot":"Forgot your token?","login.forgotEmail":"Registered email address","login.sendToken":"Email me my token","login.checking":"Checking…","toast.reconnect":"Signing you back in…","login.school":"School ID","login.token":"School token","login.remember":"Keep me signed in on this tab","login.btn":"Login to Workspace","login.cancel":"Cancel",
+"login.t":"School Login","login.sub":"Enter your school token to open the workspace.","login.forgot":"Forgot your token?","login.forgotEmail":"Registered email address","login.sendToken":"Email me my token","login.checking":"Checking…","toast.reconnect":"Signing you back in…",
+"toast.wide":"Read one row per learner: {l} learners × {s} subjects.","login.school":"School ID","login.token":"School token","login.remember":"Keep me signed in on this tab","login.btn":"Login to Workspace","login.cancel":"Cancel",
 "hist.t":"History","hist.clear":"Clear","hist.empty":"No validations yet for this school.","hist.committed":"Committed","hist.dl":"Download report","hist.sum":"Valid: {valid} · Errors: {err}",
 "close":"Close",
 "toast.csv":"Please upload a .csv file.","toast.big":"That file is too large (5 MB max).","toast.empty":"That file has no data rows.","toast.token":"Please enter a valid API token.",
@@ -812,6 +813,7 @@ af: {
 "login.sendToken":"E-pos my token aan my",
 "login.checking":"Kyk tans…",
 "toast.reconnect":"Teken jou weer in…",
+"toast.wide":"Een ry per leerder gelees: {l} leerders × {s} vakke.",
 "x.token":"Nuwe token",
 "x.demo":"Sien 'n lewendige demo",
 "x.fPrivacy":"Privaatheid",
@@ -900,6 +902,7 @@ zu: {
 "login.sendToken":"Ngithumelele ithokheni yami nge-imeyili",
 "login.checking":"Iyahlola…",
 "toast.reconnect":"Siyakungenisa futhi…",
+"toast.wide":"Kufundwe umugqa owodwa ngomfundi: abafundi abangu-{l} × izifundo ezingu-{s}.",
 "x.token":"Ithokheni entsha",
 "x.demo":"Bona idemo bukhoma",
 "x.fPrivacy":"Ubumfihlo",
@@ -988,6 +991,7 @@ tn: {
 "login.sendToken":"Nthomele tokene ya me ka imeile",
 "login.checking":"E a tlhatlhoba…",
 "toast.reconnect":"Re go tsenya gape…",
+"toast.wide":"Go badilwe mola o le mongwe ka moithuti: baithuti ba le {l} × dithuto di le {s}.",
 "x.token":"Tokene e ntšha",
 "x.demo":"Bona demo e e tshelang",
 "x.fPrivacy":"Poraefete",
@@ -1489,6 +1493,7 @@ async function serverValidate() {
     if (!res.ok) throw new Error(detailMsg(res.json));
     const d = res.json || {};
     state.server = { valid: +d.valid_count || 0, errors: (Array.isArray(d.errors) ? d.errors : []).map(e => { const msg = String(e && e.error != null ? e.error : e); const m = msg.match(/row\s*#?\s*(\d+)/i); return { msg, row: m ? +m[1] : null }; }) };
+    if (d.layout) toast(t('toast.wide', { l: d.layout.learners, s: d.layout.subjects.length }), 'info', 7000);
   } catch (_) { state.server = null; toast(t('toast.api'), 'error', 6500); }
   recordHistory(); renderResults(); showView('results');
   if (state.server && !state.server.errors.length && !state.local.issues.length && state.server.valid > 0) confetti();

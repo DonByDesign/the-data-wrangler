@@ -1,0 +1,13 @@
+# Local run with the same hardening as Kubernetes:  docker compose up --build
+services:
+  api:
+    build: .
+    env_file: .env
+    ports:
+      - "127.0.0.1:8000:8000"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
+    pids_limit: 100
+    restart: unless-stopped

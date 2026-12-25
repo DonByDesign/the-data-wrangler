@@ -17,3 +17,6 @@ __pycache__/
 *.pdf
 *.png
 *.jpg
+
+# Keep the documentation screenshots
+!docs/screenshots/*.png

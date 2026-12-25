@@ -1,18 +1,60 @@
 name: DevSecOps Security Audit
-
 on:
-  push:
-    branches: [ "main" ]
+  push: { branches: [main] }
   pull_request:
-    branches: [ "main" ]
+  schedule:
+    - cron: "17 4 * * 1"   # Mondays: catch newly disclosed issues in unchanged code
+permissions:
+  contents: read
 
 jobs:
-  security-scan:
+  secrets:
+    name: Secret scan
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-      
-      - name: Run Bandit Security Linter
-        # Added || true so the pipeline logs issues but doesn't fail the build
-        run: pip install bandit && bandit -r app/ || true
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { fetch-depth: 0 }
+      - uses: gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7 # v2
+        env: { GITHUB_TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
+
+  sast:
+    name: Python security lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with: { python-version: "3.13" }
+      # S104: binding to 0.0.0.0 is required in a container. S310: URLs come from server configuration.
+      - run: pipx run ruff==0.16.9 check --select E9,F,S --ignore S104,S310 app
+      - name: Bandit (fails on high severity)
+        run: pipx run bandit -r app -x app/test_live.py --severity-level high
+      - name: Backend must stay standard-library only
+        run: test ! -e requirements.txt && test ! -e app/requirements.txt
+
+  codeql:
+    name: CodeQL
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    strategy:
+      matrix:
+        language: [python, javascript-typescript]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: github/codeql-action/init@107d1bed955603d0450c957e04541fd3660ec063 # v3
+        with: { languages: "${{ matrix.language }}" }
+      - uses: github/codeql-action/analyze@107d1bed955603d0450c957e04541fd3660ec063 # v3
+
+  config:
+    name: Dockerfile and Kubernetes misconfiguration scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1 # 0.35.0
+        with:
+          scan-type: config
+          scan-ref: .
+          skip-dirs: llm   # optional self-hosted model image, not deployed
+          severity: CRITICAL,HIGH
+          exit-code: "1"

@@ -1,5 +1,18 @@
 # Changelog
 
+## v3.9: Wide-format CSV
+- Accepts one row per learner with a column per subject, as well as the original one row per subject.
+- A header row is no longer reported as a bad record; semicolon, tab and pipe files are read by the server too.
+- Unknown or ambiguous subject columns are refused with a clear message rather than guessed.
+
+## v3.8: DevSecOps and Kubernetes
+- Hardened image (Python 3.13, patched OS, no pip, non-root, health check); Compose file; `.dockerignore`.
+- Pipeline: tests, browser tests, secret scan, CodeQL, security lint, image and config scans, SBOM, `kind` deploy test,
+  publish to GitHub Container Registry, Dependabot. Actions pinned to commits.
+- Kubernetes manifests (restricted pod security, probes, limits, network policy) with a local overlay.
+- Clean shutdown on SIGTERM; optional `TRUSTED_PROXY_HOPS` for trustworthy per-IP rate limits.
+- Security policy, threat model and runbook. README screenshots no longer blocked by `.gitignore`.
+
 ## v3.7: Header, translations, dark mode
 - Removed the keyboard-shortcuts icon, dialog and single-key shortcuts (Escape still closes dialogs).
 - Logo is a link to `#home`; inside the demo it also leaves the demo.

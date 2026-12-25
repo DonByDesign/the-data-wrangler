@@ -215,6 +215,12 @@ Only anonymised counts: total, valid and invalid rows, how many errors of each t
 ## Live demo and trust centre
 The landing page has a read-only demo (fictional data) and footer links for Privacy, Terms, Security and Your data (export and erase). See `docs/COMPLIANCE.md`.
 
+## DevSecOps and containers
+Every push is tested, scanned (secrets, code, image, configuration) and deployed to a throwaway Kubernetes cluster
+before the image is published. Production runs on Render; `docker compose` and `k8s/` run the same hardened container
+locally. See [docs/DEVSECOPS.md](docs/DEVSECOPS.md), [k8s/README.md](k8s/README.md), [SECURITY.md](SECURITY.md)
+and the [ecosystem proposal](docs/ECOSYSTEM.md).
+
 ## Engineering history
 
 **v1.** The prototype used FastAPI and Pydantic. It worked, but the IDE plus the framework's dependencies made resource-constrained hardware lag, and Pydantic often fails to compile on devices like Android/Termux that lack Rust or C++ build tools.

@@ -1,0 +1,11 @@
+# Non-secret settings only.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: data-wrangler-config
+data:
+  PORT: "8000"
+  LOG_LEVEL: "INFO"
+  ALLOWED_ORIGINS: "https://data-wrangler-preflight.onrender.com"
+  # 1 assumes one ingress or load balancer in front of the pod.
+  TRUSTED_PROXY_HOPS: "1"

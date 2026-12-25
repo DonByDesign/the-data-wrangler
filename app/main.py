@@ -8,6 +8,7 @@ from collections import Counter
 import secrets
 import time
 import threading
+import signal
 import html as html_lib
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 import urllib.request
@@ -17,6 +18,15 @@ from datetime import datetime, timezone, timedelta
 
 logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO").upper())
 LOGGER = logging.getLogger("data-wrangler")
+
+def client_ip(forwarded_for, peer, hops):
+    parts = [p.strip() for p in (forwarded_for or "").split(",") if p.strip()]
+    if not parts:
+        return peer
+    if hops <= 0:
+        return parts[0]
+    return parts[-hops] if len(parts) >= hops else peer
+
 
 def log(message):
     LOGGER.info(message)
@@ -68,6 +78,10 @@ LOGIN_GLOBAL_PER_HOUR = int(os.getenv("LOGIN_GLOBAL_PER_HOUR", "1200"))
 # Comma-separated list of allowed website origins. "*" (default) keeps today's behaviour; set it to
 # your static site's address (https://data-wrangler-preflight.onrender.com) to lock the API to it.
 ALLOWED_ORIGINS = os.getenv("ALLOWED_ORIGINS", "*").strip()
+# Number of reverse proxies in front of this server that append to X-Forwarded-For. A caller can put anything
+# at the start of that header, so per-IP rate limits are only trustworthy when counted from the right.
+# 0 (default) keeps the previous behaviour (first entry); set it to your real proxy count to close the gap.
+TRUSTED_PROXY_HOPS = int(os.getenv("TRUSTED_PROXY_HOPS", "0"))
 
 # Keep this equal to the upload limit shown in the frontend (frontend/index.html: MAX_UPLOAD_MB).
 MAX_UPLOAD_MB = int(os.getenv("MAX_UPLOAD_MB", "5"))
@@ -166,6 +180,124 @@ def validate_row(fields, index: int):
         "sba_mark": sba_float,
         "attendance_rate": att_float
     }, None
+
+# ---------------------------------------------------------------------------
+# CSV layouts. "Long": one row per learner per subject (7 columns, the original format).
+# "Wide": one row per learner with a column per subject. Both become the same 7 fields.
+# ---------------------------------------------------------------------------
+def _norm(name) -> str:
+    return re.sub(r"[^a-z0-9]", "", str(name).casefold())
+
+HEADER_ALIASES = {
+    "id": {"id", "idnumber", "idno", "idnum", "said", "saidnumber", "identitynumber", "learnerid", "learneridnumber", "studentid"},
+    "first": {"firstname", "firstnames", "name"},
+    "last": {"lastname", "surname"},
+    "grade": {"grade", "gr"},
+    "subject": {"subject", "subjectname"},
+    "mark": {"sbamark", "sba", "mark", "sbascore", "sbapercentage"},
+    "attendance": {"attendance", "attendancerate", "att", "attendancepercentage"},
+}
+IGNORED_COLUMNS = {"gender", "sex", "class", "classname", "registerclass", "no", "number"}
+SUBJECT_ALIASES = {_norm(s): s for s in VALID_SUBJECTS}
+SUBJECT_ALIASES.update({
+    "maths": "Mathematics", "math": "Mathematics", "mathslit": "Mathematical Literacy",
+    "mathsliteracy": "Mathematical Literacy",
+    "technicalmaths": "Technical Mathematics", "physicalscience": "Physical Sciences",
+    "lifescience": "Life Sciences", "agriculturalscience": "Agricultural Sciences", "lo": "Life Orientation",
+    "cat": "Computer Applications Technology", "it": "Information Technology",
+})
+for _lang in ("English", "Afrikaans", "isiZulu", "isiXhosa"):
+    SUBJECT_ALIASES[_norm(_lang) + "hl"] = _lang + " Home Language"
+    SUBJECT_ALIASES[_norm(_lang) + "fal"] = _lang + " First Additional Language"
+
+def subject_from_header(name):
+    key = _norm(name)
+    if key in SUBJECT_ALIASES:
+        return SUBJECT_ALIASES[key]
+    return SUBJECT_ALIASES.get(re.sub(r"(sbamark|sba|mark)$", "", key))
+
+def read_csv_rows(text: str):
+    first = text.split("\n", 1)[0]
+    delimiter = max((",", ";", "\t", "|"), key=first.count)   # same choice the browser preview makes
+    return [r for r in csv.reader(io.StringIO(text), delimiter=delimiter) if r and any(c.strip() for c in r)]
+
+def _as_attendance(value: str) -> str:
+    """Wide files often hold 92 or 92% where the long format holds 0.92."""
+    raw = value.strip()
+    try:
+        number = float(raw.rstrip("%").strip())
+    except ValueError:
+        return raw
+    if raw.endswith("%") or 1 < number <= 100:
+        return str(round(number / 100, 4))
+    return raw
+
+def validate_rows(rows):
+    """Returns (valid_records, errors, layout). `layout` is set only for wide files."""
+    records, errors, seen = [], [], set()
+
+    def check(fields, line, subject=None):
+        record, error = validate_row(fields, line)
+        if record:
+            records.append(record)
+            return
+        if subject and ("SBA" in error or "Numeric" in error):
+            error = error.replace(f"Row {line}: ", f"Row {line}: {subject}: ")
+        if error not in seen:          # a bad ID is one problem, not one per subject
+            seen.add(error)
+            errors.append({"error": error})
+
+    header = rows[0] if rows else []
+    cols = {}
+    for i, cell in enumerate(header):
+        for field, names in HEADER_ALIASES.items():
+            if _norm(cell) in names:
+                cols.setdefault(field, i)
+    has_header = "id" in cols and not any(re.fullmatch(r"\d{12,13}", c.strip()) for c in header)
+    if not has_header:
+        for line, row in enumerate(rows, start=1):
+            check(row, line)
+        return records, errors, None
+
+    body = list(enumerate(rows[1:], start=2))
+    if "subject" in cols:                          # long layout with a header row
+        order = ["id", "first", "last", "grade", "subject", "mark", "attendance"]
+        mapped = all(f in cols for f in order)
+        for line, row in body:
+            check([row[cols[f]] for f in order] if mapped and len(row) == len(header) else row, line)
+        return records, errors, None
+
+    missing = [label for f, label in (("first", "First name"), ("last", "Last name"), ("grade", "Grade"),
+                                      ("attendance", "Attendance")) if f not in cols]
+    if missing:
+        return [], [{"error": "Row 1: Missing column(s): " + ", ".join(missing) + "."}], None
+    used = {cols[f] for f in ("id", "first", "last", "grade", "attendance")}
+    subjects, unknown = [], []
+    for i, cell in enumerate(header):
+        if i in used or not cell.strip() or _norm(cell) in IGNORED_COLUMNS:
+            continue
+        name = subject_from_header(cell)
+        if name and name not in [n for _, n in subjects]:
+            subjects.append((i, name))
+        else:
+            unknown.append(sanitize_string(cell)[:40])
+    if unknown or not subjects:
+        detail = ("Unrecognised or repeated column(s): " + ", ".join(unknown) + "." if unknown else "No subject columns found.")
+        return [], [{"error": f"Row 1: {detail} Name each subject in full, for example "
+                              "'English Home Language' or 'English First Additional Language'."}], None
+
+    for line, row in body:
+        if len(row) != len(header):
+            errors.append({"error": f"Row {line}: Expected {len(header)} columns, got {len(row)}"})
+            continue
+        base = [row[cols[f]] for f in ("id", "first", "last", "grade")]
+        attendance = _as_attendance(row[cols["attendance"]])
+        taken = [(i, name) for i, name in subjects if row[i].strip()]     # blank = learner does not take it
+        if not taken:
+            errors.append({"error": f"Row {line}: No subject marks."})
+        for i, name in taken:
+            check(base + [name, row[i].strip().rstrip("%"), attendance], line, name)
+    return records, errors, {"format": "wide", "learners": len(body), "subjects": [n for _, n in subjects]}
 
 def parse_csv_upload(body: bytes, content_type: str) -> str:
     """Raw CSV or multipart upload -> text. utf-8-sig drops the BOM that Excel adds."""
@@ -1317,7 +1449,7 @@ class DataWranglerServer(BaseHTTPRequestHandler):
 
     # -- REGISTRATION -------------------------------------------------------
     def _register(self):
-        ip = (self.headers.get("X-Forwarded-For", "").split(",")[0].strip() or self.client_address[0])
+        ip = client_ip(self.headers.get("X-Forwarded-For"), self.client_address[0], TRUSTED_PROXY_HOPS)
         if not (rate_ok(f"reg:{ip}", REGISTER_PER_IP_PER_HOUR) and rate_ok("reg:global", REGISTER_GLOBAL_PER_HOUR)):
             return self._json(429, {"detail": "Too many registrations. Please try again later."})
         try:
@@ -1370,7 +1502,7 @@ class DataWranglerServer(BaseHTTPRequestHandler):
 
     # -- LOGIN: checks the token and tells the app which school it belongs to
     def _login(self):
-        ip = (self.headers.get("X-Forwarded-For", "").split(",")[0].strip() or self.client_address[0])
+        ip = client_ip(self.headers.get("X-Forwarded-For"), self.client_address[0], TRUSTED_PROXY_HOPS)
         if not (rate_ok(f"login:{ip}", LOGIN_PER_IP_PER_HOUR) and rate_ok("login:global", LOGIN_GLOBAL_PER_HOUR)):
             return self._json(429, {"detail": "Too many attempts. Please try again later."})
         token = self.headers.get("X-Wrangler-Token", "").strip()
@@ -1813,19 +1945,13 @@ class DataWranglerServer(BaseHTTPRequestHandler):
         raw_body = self.rfile.read(content_length)
         try:
             file_content = parse_csv_upload(raw_body, self.headers.get("Content-Type", ""))
-            rows = [row for row in csv.reader(io.StringIO(file_content)) if row and any(c.strip() for c in row)]
+            rows = read_csv_rows(file_content)
         except (ValueError, UnicodeDecodeError, csv.Error):
             return self._json(400, {"detail": "CSV parsing failed. Check the file encoding (UTF-8) and format."})
 
-        valid_records = []
-        errors = []
-        for idx, row in enumerate(rows, start=1):
-            record, error = validate_row(row, idx)
-            if record:
-                record["school_id"] = school_id
-                valid_records.append(record)
-            else:
-                errors.append({"error": error})
+        valid_records, errors, layout = validate_rows(rows)
+        for record in valid_records:
+            record["school_id"] = school_id
 
         try:
             year, term = parse_period(qs)
@@ -1891,7 +2017,8 @@ class DataWranglerServer(BaseHTTPRequestHandler):
             "mode": "Dry Run (Validation Only)" if is_dry_run else "Live Ingestion",
             "school_id": school_id,
             "valid_count": len(valid_records),
-            "errors": errors
+            "errors": errors,
+            "layout": layout
         })
 
 def run():
@@ -1900,7 +2027,15 @@ def run():
     httpd = ThreadingHTTPServer(server_address, DataWranglerServer)
     log(f"The Data Wrangler Native Engine running on port {port}...")
     log(f"Email sending: {'ENABLED' if EMAIL_ENABLED else 'disabled (set BREVO_API_KEY and MAIL_FROM to enable)'}")
-    httpd.serve_forever()
+    def stop(signum, frame):
+        raise KeyboardInterrupt
+    signal.signal(signal.SIGTERM, stop)   # containers stop with SIGTERM; exit promptly and cleanly
+    try:
+        httpd.serve_forever()
+    except KeyboardInterrupt:
+        log("Shutting down.")
+    finally:
+        httpd.server_close()
 
 if __name__ == '__main__':
     run()

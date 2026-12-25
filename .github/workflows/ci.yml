@@ -4,43 +4,120 @@ on:
   pull_request:
 permissions:
   contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+# Actions are pinned to commit hashes (tags can be moved). Dependabot keeps the hashes current.
 jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with: { python-version: "3.12" }
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with: { python-version: "3.13" }
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with: { node-version: "20" }
       - name: Backend compiles
         run: python -m py_compile app/main.py
-      - name: Backend tests (fake database and fake model, no secrets needed)
-        run: python tests/test_phase3.py
-      - name: Gemini, CSV parsing, CORS and throttling tests (fake Gemini, no secrets needed)
-        run: python tests/test_gemini.py
-      - name: School Report tests
-        run: python tests/test_report.py
+      - name: API, Gemini, report, learner-status and security tests (fake services, no secrets)
+        env: { SUPABASE_URL: "http://unused.invalid", SUPABASE_KEY: "ci" }
+        run: |
+          for t in test_phase3 test_gemini test_report test_status test_security test_csv; do
+            echo "== $t"; python tests/$t.py
+          done
       - name: Frontend script has no syntax errors
         run: |
           node -e "const s=require('fs').readFileSync('frontend/index.html','utf8');const m=[...s.matchAll(/<script>([\s\S]*?)<\/script>/g)];require('fs').writeFileSync('/tmp/chk.js',m[m.length-1][1])"
           node --check /tmp/chk.js
-  secrets:
+
+  browser:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-        with: { fetch-depth: 0 }
-      - uses: gitleaks/gitleaks-action@v2
-        env: { GITHUB_TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with: { python-version: "3.13" }
+      - run: pip install playwright==1.63.0
+      - run: python -m playwright install --with-deps chromium
+      - name: Browser tests (upload, insights, demo, translations)
+        run: |
+          mkdir -p /tmp/shots
+          python tests/e2e_insights.py
+          python -m http.server 8099 -d frontend >/dev/null 2>&1 &
+          sleep 2
+          python tests/e2e_demo.py
+
   image:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - run: docker build -t data-wrangler-api .
-      # Pinned to a commit, not a tag: in March 2026 most trivy-action tags were hijacked (only 0.35.0 survived).
-      - uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1 # 0.35.0
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Build
+        run: docker build -t data-wrangler-api:ci .
+      # Pinned to a commit: in March 2026 most trivy-action tags were hijacked (only 0.35.0 survived).
+      - name: Scan image for vulnerabilities
+        uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1 # 0.35.0
         with:
-          image-ref: data-wrangler-api
+          image-ref: data-wrangler-api:ci
           severity: CRITICAL,HIGH
           ignore-unfixed: true
           exit-code: "1"
+      - name: Software bill of materials
+        uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1 # 0.35.0
+        with:
+          image-ref: data-wrangler-api:ci
+          format: cyclonedx
+          output: sbom.cdx.json
+      - run: docker save data-wrangler-api:ci -o image.tar
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with: { name: image, path: "image.tar", retention-days: 1 }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with: { name: sbom, path: sbom.cdx.json }
+
+  kubernetes:
+    needs: image
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with: { name: image }
+      - name: Deploy to a throwaway cluster and call the health check
+        run: |
+          docker load -i image.tar
+          kind create cluster --wait 120s
+          kind load docker-image data-wrangler-api:ci
+          kubectl apply -f k8s/base/namespace.yaml
+          kubectl -n data-wrangler create secret generic data-wrangler-secrets \
+            --from-literal=SUPABASE_URL=http://unused.invalid --from-literal=SUPABASE_KEY=ci
+          kubectl apply -k k8s/overlays/local
+          kubectl -n data-wrangler rollout status deployment/data-wrangler-api --timeout=150s
+          kubectl -n data-wrangler port-forward service/data-wrangler-api 8000:80 >/dev/null &
+          sleep 3
+          curl --fail --retry 5 --retry-connrefused http://127.0.0.1:8000/api/v1/health
+      - name: Show cluster state if anything failed
+        if: failure()
+        run: |
+          kubectl -n data-wrangler get pods -o wide
+          kubectl -n data-wrangler describe pods
+          kubectl -n data-wrangler logs deployment/data-wrangler-api --tail=50
+
+  publish:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [test, browser, kubernetes]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with: { name: image }
+      - name: Push the scanned and tested image to GitHub Container Registry
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          docker load -i image.tar
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          repo="ghcr.io/${GITHUB_REPOSITORY,,}"
+          for tag in "$GITHUB_SHA" latest; do
+            docker tag data-wrangler-api:ci "$repo:$tag"
+            docker push "$repo:$tag"
+          done
