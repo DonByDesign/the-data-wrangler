@@ -81,7 +81,7 @@ Browser ──> Firebase Hosting (frontend/)
 
 | Layer | Choice |
 |---|---|
-| Front end | One static file, `frontend/index.html`, no libraries. Charts are inline SVG. Served by **Firebase Hosting** (free Spark plan, global CDN, free HTTPS). Render's static site still works too. |
+| Front end | One static file, `frontend/index.html`, no libraries. Charts are inline SVG. Served by **Render's** static site. |
 | Backend | Python 3.11+, standard library only (`http.server`, `urllib`, `json`, `re`). A single file, `app/main.py`. |
 | Database | Supabase (PostgreSQL). |
 | AI | Google Gemini (`gemini-4-hydrogen` by default), called with the standard library. An OpenAI-compatible self-hosted model can be used instead (see `llm/Dockerfile`). |
